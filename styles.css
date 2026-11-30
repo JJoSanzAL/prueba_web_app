@@ -1,0 +1,142 @@
+/* =========================================================
+   VARIABLES DE TEMA Y COLORES (A juego con Arca Misionera)
+   ========================================================= */
+:root {
+  --color-primario: #1b7a43;
+  --color-primario-oscuro: #135830;
+  --color-fondo: #f1f5f9;
+  --color-texto: #1e293b;
+  --color-tab-resumen: #1d4ed8;
+  --color-tab-resumen-hover: #1e40af;
+  --color-tab-curso: #dc2626;
+  --color-tab-curso-hover: #b91c1c;
+}
+
+/* =========================================================
+   BASE Y NAVEGACIÓN
+   ========================================================= */
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--color-fondo);
+  color: var(--color-texto);
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
+}
+
+.app-header {
+  background: linear-gradient(135deg, var(--color-primario) 0%, var(--color-primario-oscuro) 100%);
+  color: #ffffff;
+}
+
+.tab-active {
+  border-bottom: 3px solid var(--color-primario);
+  color: var(--color-primario-oscuro);
+  font-weight: 700;
+}
+
+/* =========================================================
+   MODO PRESENTACIÓN
+   ========================================================= */
+body.presentation-mode .app-header,
+body.presentation-mode .app-nav,
+body.presentation-mode .floating-dock,
+body.presentation-mode .floating-drawer {
+  display: none !important;
+}
+
+body.presentation-mode #btn-exit-pres {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* =========================================================
+   CALENDARIO FLATPICKR (SOLO VIERNES ACTIVOS)
+   ========================================================= */
+.flatpickr-day:not(.flatpickr-disabled) {
+  font-weight: 700;
+  color: var(--color-primario-oscuro);
+}
+
+.flatpickr-day.selected {
+  background: var(--color-primario) !important;
+  border-color: var(--color-primario) !important;
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   BOTONES LATERALES FLOTANTES (ALTURA MEDIA)
+   ========================================================= */
+.floating-dock {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dock-tab {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 14px 8px;
+  border-top-left-radius: 12px;
+  border-bottom-left-radius: 12px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-right: none;
+  box-shadow: -4px 4px 14px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  user-select: none;
+  line-height: 1;
+}
+
+.dock-tab:hover {
+  transform: translateX(-3px);
+  box-shadow: -6px 6px 18px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.dock-tab:active {
+  transform: translateX(-1px) scale(0.98);
+}
+
+.dock-tab-resumen {
+  background-color: var(--color-tab-resumen);
+}
+
+.dock-tab-resumen:hover {
+  background-color: var(--color-tab-resumen-hover);
+}
+
+.dock-tab-curso {
+  background-color: var(--color-tab-curso);
+}
+
+.dock-tab-curso:hover {
+  background-color: var(--color-tab-curso-hover);
+}
+
+/* =========================================================
+   VENTANAS FLOTANTES DESPLEGABLES
+   ========================================================= */
+.floating-drawer {
+  position: fixed;
+  right: 2.55rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(21rem, calc(100vw - 3.2rem));
+  background-color: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.3);
+  border: 1px solid #cbd5e1;
+  z-index: 950;
+  overflow: hidden;
+}
