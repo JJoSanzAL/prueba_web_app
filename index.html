@@ -2,383 +2,448 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <title>Campaña Evangelizadora — Arca Misionera</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Asistencia y Evangelismo — Arca Misionera</title>
   <style>
-  .flatpickr-calendar .flatpickr-day {
-    color: #1e293b;
-    font-weight: 600;
-  }
-  .flatpickr-calendar .flatpickr-day.flatpickr-disabled,
-  .flatpickr-calendar .flatpickr-day.flatpickr-disabled:hover {
-    color: #475569;
-    opacity: 0.72;
-  }
-  .flatpickr-calendar .flatpickr-day.prevMonthDay,
-  .flatpickr-calendar .flatpickr-day.nextMonthDay {
-    color: #64748b;
-    opacity: 0.55;
-  }
-</style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --slate-bg: #f1f5f9;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      background: var(--card);
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .topbar h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--slate-bg);
+      color: var(--text);
+    }
+
+    .status-pill.cerrado {
+      background: var(--amber-bg);
+      color: #92400e;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .filtros-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="date"],
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    input[readonly],
+    input:disabled {
+      background: #f8fafc;
+      color: #334155;
+      border-color: #e2e8f0;
+      cursor: default;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .section-subtitle {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-success {
+      background: var(--green);
+      color: #fff;
+    }
+
+    .btn-success:hover {
+      background: #15803d;
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+    }
+
+    .obras-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .obra-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #fafbfc;
+    }
+
+    .obra-box h4 {
+      font-size: 0.92rem;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .obra-inputs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .obra-inputs span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+      font-weight: 600;
+    }
+
+    .obra-inputs span.visitas-lbl {
+      color: var(--primary);
+    }
+
+    .badge-info {
+      background: var(--amber-bg);
+      color: #92400e;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .lista-hermanos {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .fila-hermano {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #fff;
+    }
+
+    .hermano-info {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hermano-id {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .hermano-nombre {
+      font-weight: 600;
+      font-size: 0.94rem;
+    }
+
+    .hermano-obra {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .tag-curso {
+      background: var(--amber-bg);
+      color: #92400e;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Modo editable (mes abierto) */
+    .controles-edicion {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-estado {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-estado.active-1 {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+    }
+
+    .btn-estado.active-2 {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #fff;
+    }
+
+    .btn-estado.active-0 {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+
+    .sin-polo-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.82rem;
+      padding: 6px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .nota-input {
+      width: 150px !important;
+      padding: 6px 9px !important;
+      font-size: 0.82rem !important;
+    }
+
+    /* Modo solo lectura (mes cerrado): una sola etiqueta alineada en columna vertical */
+    .fila-hermano.cerrada {
+      padding: 7px 12px;
+    }
+
+    .estado-solo-lectura-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      min-width: 96px;
+    }
+
+    .pill-estado-fijo {
+      display: inline-block;
+      min-width: 84px;
+      text-align: center;
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .pill-1 {
+      background: var(--green-bg);
+      color: #15803d;
+    }
+
+    .pill-2 {
+      background: var(--amber-bg);
+      color: #b45309;
+    }
+
+    .pill-0 {
+      background: var(--red-bg);
+      color: #b91c1c;
+    }
+
+    .pill-vacio {
+      background: var(--slate-bg);
+      color: var(--muted);
+    }
+
+    .multas-resumen {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      display: none;
+      z-index: 999;
+    }
+
+    .config-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 0.84rem;
+    }
+
+    .config-bar input {
+      max-width: 340px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
+
+    .config-bar input[type="password"] {
+      max-width: 110px;
+    }
+
+    .oculto {
+      display: none !important;
+    }
+  </style>
 </head>
-<body class="text-slate-800">
-
-  <div id="login-screen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
-      <div class="text-center">
-        <span class="inline-block px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full mb-2">ARCA MISIONERA • CONTROL EVANGELÍSTICO</span>
-        <h1 class="text-2xl font-bold text-slate-900">Acceso al Sistema</h1>
-        <p class="text-sm text-slate-500 mt-1">Ingresa tu clave de acceso para continuar</p>
-      </div>
+<body>
+  <div class="container">
+    <div class="topbar">
       <div>
-        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Clave de Acceso</label>
-        <input
-          id="input-pin"
-          type="password"
-          inputmode="text"
-          autocapitalize="off"
-          autocomplete="current-password"
-          placeholder="Ingresa la clave"
-          onkeydown="if(event.key==='Enter') conectarSistema()"
-          class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-base text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-600"
-        />
+        <h1>Asistencia y Evangelismo — Arca Misionera</h1>
       </div>
-      <button id="btn-ingresar" type="button" onclick="conectarSistema()" class="w-full bg-emerald-800 hover:bg-emerald-700 active:bg-emerald-900 text-white font-semibold py-3 rounded-lg transition shadow">
-        Ingresar
-      </button>
-      <p id="login-error" class="text-xs text-red-600 text-center hidden"></p>
+      <div id="indicadorPeriodo" class="status-pill">Cargando estado del periodo...</div>
     </div>
-  </div>
 
-  <button
-    id="btn-exit-pres"
-    type="button"
-    onclick="togglePresentacion()"
-    style="display: none; position: fixed; top: 1rem; right: 1rem; z-index: 9999;"
-    class="bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-full shadow-xl border border-white/30">
-    ✕ Salir de Presentación
-  </button>
-
-  <header
-    id="main-header"
-    class="app-header text-white px-4 sm:px-6 py-3.5 shadow-md"
-    style="background: linear-gradient(135deg, #0b3b1e 0%, #072613 100%); color: #ffffff;">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-      <div class="flex flex-col items-center gap-1 shrink-0">
-        <img
-          id="church-logo"
-          src="assets/logo-arca-misionera.png"
-          alt="Logo Iglesia Evangélica Arca Misionera"
-          class="h-12 sm:h-14 w-auto max-w-[180px] object-contain"
-        />
-        <span class="text-base sm:text-lg font-extrabold tracking-tight text-white text-center">
-          Campaña Evangelizadora
-        </span>
+    <div class="card">
+      <div class="config-bar">
+        <label><strong>URL Web App:</strong></label>
+        <input type="text" id="urlWebApp" placeholder="https://script.google.com/macros/s/.../exec" />
+        <label><strong>PIN:</strong></label>
+        <input type="password" id="pinWebApp" value="2026" />
+        <button type="button" class="btn btn-outline" onclick="cargarDatos()">Actualizar datos</button>
       </div>
 
-      <p class="block text-[11px] sm:text-xs xl:text-sm italic text-emerald-50 max-w-md text-center leading-snug">
-        “Porque el Hijo del Hombre vino a buscar y a salvar lo que se había perdido.” <span class="not-italic font-semibold text-white">Lucas 19:10</span>
-      </p>
-
-      <div class="flex flex-col gap-1.5 shrink-0 ml-auto">
-        <button
-          type="button"
-          onclick="cargarDatos()"
-          style="background-color: rgba(255,255,255,0.18); color: #ffffff;"
-          class="hover:opacity-90 border border-white/35 text-xs px-3.5 py-2 rounded-lg font-semibold transition shadow-sm">
-          Actualizar Datos
-        </button>
-        <button
-          type="button"
-          onclick="togglePresentacion()"
-          style="background-color: rgba(255,255,255,0.18); color: #ffffff;"
-          class="hover:opacity-90 border border-white/35 text-xs px-3.5 py-2 rounded-lg font-bold transition shadow">
-          Modo Presentación
-        </button>
-      </div>
-    </div>
-  </header>
-  
-  <nav id="main-nav" class="app-nav bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-5 overflow-x-auto text-sm">
-      <button type="button" onclick="cambiarTab('dashboard')" id="tab-dashboard" class="py-3.5 tab-active whitespace-nowrap">1. Dashboard y Gráficos</button>
-      <button type="button" onclick="cambiarTab('asistencia')" id="tab-asistencia" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">2. Tomar Asistencia (Viernes)</button>
-      <button type="button" onclick="cambiarTab('cuotas')" id="tab-cuotas" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">3. Cuotas (S/ 2.00)</button>
-      <button type="button" onclick="cambiarTab('matriculados')" id="tab-matriculados" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">4. Matriculados</button>
-      <button type="button" onclick="cambiarTab('candidatos')" id="tab-candidatos" class="py-3.5 text-slate-600 hover:text-amber-700 whitespace-nowrap flex items-center gap-1.5">
-        <span>5. Candidatos</span>
-        <span id="badge-count-candidatos" class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
-      </button>
-    </div>
-  </nav>
-
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-    <section id="view-dashboard" class="space-y-6">
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-          <div class="w-full sm:w-auto">
-            <label class="block text-[11px] font-bold text-slate-500 uppercase">Periodo (Mes)</label>
-            <select id="filtro-mes" onchange="actualizarFiltroFechas(); renderDashboard();" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50">
-              <option value="TODOS">Todo el Año 2026</option>
-            </select>
-          </div>
-          <div class="w-full sm:w-auto">
-            <label class="block text-[11px] font-bold text-slate-500 uppercase">Viernes Específico</label>
-            <select id="filtro-fecha" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50">
-              <option value="TODAS">Todas las semanas del periodo</option>
-            </select>
-          </div>
-          <div class="w-full sm:w-auto">
-            <label class="block text-[11px] font-bold text-slate-500 uppercase">Obra</label>
-            <select id="filtro-obra" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50">
-              <option value="TODAS">Total ADALPE (Todas)</option>
-              <option value="Los Olivos">Los Olivos</option>
-              <option value="Nuevo Amanecer">Nuevo Amanecer</option>
-              <option value="Los Heraldos">Los Heraldos</option>
-              <option value="SJL">SJL</option>
-              <option value="Belaunde">Belaunde</option>
-            </select>
-          </div>
-        </div>
-        <div id="badge-comparativo" class="text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200">
-          Comparativo semanal y mensual activo
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-emerald-600">
-          <p class="text-xs font-bold text-slate-500 uppercase">Asistencia Efectiva (Presentes)</p>
-          <div class="flex items-baseline justify-between mt-2 gap-2">
-            <div class="flex items-baseline gap-1.5">
-              <h2 id="kpi-presentes" class="text-3xl font-extrabold text-slate-900">0</h2>
-              <span class="text-xs font-semibold text-slate-500">hermanos</span>
-            </div>
-            <span id="kpi-pct-asistencia" class="text-sm font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">0%</span>
-          </div>
-          <p id="kpi-var-asistencia" class="text-xs text-slate-500 mt-2">vs. periodo anterior: —</p>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-blue-600">
-          <p class="text-xs font-bold text-slate-500 uppercase">Personas Evangelizadas</p>
-          <div class="flex items-baseline justify-between mt-2">
-            <h2 id="kpi-evangelizados" class="text-3xl font-extrabold text-slate-900">0</h2>
-            <span class="text-xs font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Almas</span>
-          </div>
-          <p id="kpi-var-evang" class="text-xs text-slate-500 mt-2">vs. periodo anterior: —</p>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-orange-500">
-          <p class="text-xs font-bold text-slate-500 uppercase">Tratados Entregados</p>
-          <div class="flex items-baseline justify-between mt-2">
-            <h2 id="kpi-tratados" class="text-3xl font-extrabold text-slate-900">0</h2>
-            <span class="text-xs font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded">Literatura</span>
-          </div>
-          <p id="kpi-var-tratados" class="text-xs text-slate-500 mt-2">vs. periodo anterior: —</p>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
-          <p class="text-xs font-bold text-slate-500 uppercase">Faltas y Visitas</p>
-          <div class="flex items-center justify-between mt-2 text-sm font-bold">
-            <span class="text-amber-700">Just: <b id="kpi-just">0</b></span>
-            <span class="text-red-700">Injust: <b id="kpi-injust">0</b></span>
-            <span class="text-sky-700">Visitas: <b id="kpi-visitas">0</b></span>
-          </div>
-          <p class="text-xs text-slate-500 mt-3">Matriculados activos: <b id="kpi-activos">0</b></p>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-12">
-          <h3 class="text-sm font-bold text-slate-800 mb-1">Estadística de Líneas (Tratados, Evangelizados y Hermanos Presentes)</h3>
-          <p class="text-[11px] text-slate-500 mb-3">Muestra la evolución en cada fecha/mes e indica si subió (▲) o bajó (▼) frente al periodo anterior.</p>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="p-3 rounded-lg border border-orange-200 bg-orange-50/30">
-              <p class="text-xs font-bold text-orange-800">Tratados Entregados</p>
-              <p id="linea-estado-tratados" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
-              <div class="h-52">
-                <canvas id="chart-var-tratados"></canvas>
-              </div>
-            </div>
-            <div class="p-3 rounded-lg border border-blue-200 bg-blue-50/30">
-              <p class="text-xs font-bold text-blue-800">Evangelizados</p>
-              <p id="linea-estado-evang" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
-              <div class="h-52">
-                <canvas id="chart-var-evang"></canvas>
-              </div>
-            </div>
-            <div class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/30">
-              <p class="text-xs font-bold text-emerald-800">Hermanos Presentes</p>
-              <p id="linea-estado-hermanos" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
-              <div class="h-52">
-                <canvas id="chart-var-hermanos"></canvas>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-5">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Evolución Semanal / Mensual de Asistencia (Barras)
-          </h3>
-          <div class="h-64">
-            <canvas id="chart-asistencia"></canvas>
-          </div>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Evangelizados y Tratados por Periodo
-          </h3>
-          <div class="h-64">
-            <canvas id="chart-evangelismo"></canvas>
-          </div>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-3">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Distribución del Periodo (Circular)
-          </h3>
-
-          <div class="relative h-64 flex items-center justify-center px-2">
-            <canvas id="chart-dona"></canvas>
-
-            <p
-              id="dona-empty-msg"
-              class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 font-medium">
-              Sin registros en este filtro para graficar.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="view-asistencia" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-end justify-between gap-4">
-        <div class="flex flex-wrap gap-4 w-full sm:w-auto">
-          <div class="w-full sm:w-auto">
-            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Fecha del Viernes</label>
-            <input type="text" id="reg-fecha" readonly placeholder="Selecciona un viernes" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white cursor-pointer" />
-          </div>
-          <div class="w-full sm:w-auto">
-            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Filtrar Obra</label>
-            <select id="reg-obra" onchange="renderListaAsistencia()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-              <option value="TODAS">Todas las Obras</option>
-              <option value="Los Olivos">Los Olivos</option>
-              <option value="Nuevo Amanecer">Nuevo Amanecer</option>
-              <option value="Los Heraldos">Los Heraldos</option>
-              <option value="SJL">SJL</option>
-              <option value="Belaunde">Belaunde</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="text-sm font-bold text-slate-800">Evangelizados, Tratados y Visitas por Obra (Esta Fecha)</h3>
-            <p class="text-xs text-slate-500">Ingresa el número de visitas por obra (ej. 3 en SJL) para sumarlas en el Resumen Semanal y estadísticas.</p>
-          </div>
-          <button type="button" onclick="guardarSoloEvangelismo()" id="btn-guardar-evang" class="w-full sm:w-auto bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-4 py-2 rounded-lg text-xs shadow transition">
-            Guardar Evangelizados, Tratados y Visitas
-          </button>
-        </div>
-        <div id="grid-evangelismo-obras" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3"></div>
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="text-xs font-bold text-slate-600 uppercase">Lista de Matriculados Activos (1=Presente, 2=Justificada, 0=Injustificada)</span>
-            <span id="contador-rapido" class="text-xs font-bold text-emerald-900"></span>
-          </div>
-          <button type="button" onclick="guardarSoloAsistencia()" id="btn-guardar-asis" class="w-full sm:w-auto bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-lg text-xs shadow transition">
-            Guardar Asistencia del Viernes
-          </button>
-        </div>
-        <div id="lista-asistencia-body" class="divide-y divide-slate-100"></div>
-      </div>
-    </section>
-
-    <section id="view-cuotas" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+      <div class="filtros-grid">
         <div>
-          <h2 class="text-base font-bold text-slate-900">Control de Cuotas Mensuales (S/ 2.00 fijo)</h2>
-          <p class="text-xs text-slate-500">Haz clic en cualquier mes para marcar o desmarcar el pago de S/ 2.00. Se guarda automáticamente.</p>
+          <label class="field-label" for="fechaViernes">Fecha del viernes</label>
+          <input type="date" id="fechaViernes" onchange="renderTodo()" />
         </div>
-        <div class="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-lg text-right">
-          <span class="block text-[11px] font-bold text-emerald-800 uppercase">Total Recaudado General</span>
-          <span id="total-recaudado-global" class="text-xl font-extrabold text-emerald-700">S/ 0.00</span>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
-        <table class="w-full text-xs text-left">
-          <thead class="bg-slate-800 text-white uppercase">
-            <tr id="cuotas-thead"></tr>
-          </thead>
-          <tbody id="cuotas-tbody" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="view-matriculados" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <h3 class="text-sm font-bold text-slate-800 mb-3">Agregar Nuevo Matriculado</h3>
-        <div class="flex flex-wrap gap-3">
-          <input type="text" id="nuevo-nombre" placeholder="Nombres y Apellidos" class="border border-slate-300 rounded-lg px-3 py-2 text-sm flex-1 min-w-[200px]" />
-          <select id="nuevo-obra" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-            <option value="Los Olivos">Los Olivos</option>
-            <option value="Nuevo Amanecer">Nuevo Amanecer</option>
-            <option value="Los Heraldos">Los Heraldos</option>
-            <option value="SJL">SJL</option>
-            <option value="Belaunde">Belaunde</option>
-          </select>
-          <button type="button" onclick="agregarHermano()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-lg text-sm">
-            + Matricular
-          </button>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
-        <table class="w-full text-xs text-left">
-          <thead class="bg-slate-800 text-white uppercase">
-            <tr>
-              <th class="px-4 py-3">ID</th>
-              <th class="px-4 py-3">Nombres y Apellidos</th>
-              <th class="px-4 py-3">Obra</th>
-              <th class="px-4 py-3">Estado / En Curso</th>
-              <th class="px-4 py-3">Faltas Mes Actual (Injust / Just)</th>
-              <th class="px-4 py-3">Motivo</th>
-            </tr>
-          </thead>
-          <tbody id="matriculados-tbody" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="view-candidatos" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-amber-200 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-base font-bold text-slate-900">Candidatos a Curso de Evangelismo</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
-            Solo se muestran hermanos activos que alcanzaron el límite de faltas en el mes (3+ injustificadas o 4+ justificadas) para conversar con el pastor.
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <label for="filtro-obra-candidatos" class="text-xs font-bold text-slate-600 uppercase">Obra:</label>
-          <select id="filtro-obra-candidatos" onchange="renderCandidatos()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-slate-50">
+          <label class="field-label" for="filtroObra">Filtrar obra</label>
+          <select id="filtroObra" onchange="renderTodo()">
             <option value="TODAS">Todas las Obras</option>
             <option value="Los Olivos">Los Olivos</option>
             <option value="Nuevo Amanecer">Nuevo Amanecer</option>
@@ -388,100 +453,548 @@
           </select>
         </div>
       </div>
+    </div>
 
-      <div id="lista-candidatos-body" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-    </section>
-  </main>
+    <!-- Sección Evangelismo -->
+    <div class="card">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Evangelizados, Tratados y Visitas por Obra (Esta Fecha)</div>
+          <div id="subtituloEv" class="section-subtitle">Ingresa el número de visitas por obra para sumarlas en el Resumen Semanal y estadísticas.</div>
+        </div>
+        <button id="btnGuardarEv" type="button" class="btn btn-primary" onclick="guardarEvangelismoWeb()">
+          Guardar Evangelizados, Tratados y Visitas
+        </button>
+      </div>
+      <div id="contenedorObrasEv" class="obras-grid"></div>
+    </div>
 
-  <!-- Pestañas flotantes en el borde derecho a media altura -->
-  <div
-    id="floating-dock"
-    class="floating-dock"
-    style="display: none; position: fixed; right: 0.35rem; top: 50%; transform: translateY(-50%); z-index: 900; flex-direction: column; gap: 0.75rem; align-items: center;">
-    <button
-      type="button"
-      id="dock-tab-resumen"
-      onclick="togglePanelFlotante('resumen')"
-      style="background-color: #1d4ed8; color: #ffffff; writing-mode: vertical-rl;"
-      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-blue-200/80 hover:bg-blue-800 hover:scale-105 active:scale-95 transition cursor-pointer"
-      title="Abrir Resumen Semanal">
-      Resumen
-    </button>
-    <button
-      type="button"
-      id="dock-tab-curso"
-      onclick="togglePanelFlotante('curso')"
-      style="background-color: #dc2626; color: #ffffff; writing-mode: vertical-rl;"
-      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-red-200/80 hover:bg-red-700 hover:scale-105 active:scale-95 transition cursor-pointer"
-      title="Abrir Hermanos en Curso">
-      Curso
-    </button>
-    <button
-      type="button"
-      id="dock-tab-multas"
-      onclick="togglePanelFlotante('multas')"
-      style="background-color: #b45309; color: #ffffff; writing-mode: vertical-rl;"
-      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-amber-200/80 hover:bg-amber-800 hover:scale-105 active:scale-95 transition cursor-pointer"
-      title="Abrir Multas por Polo">
-      Multas
-    </button>
+    <!-- Sección Lista de Matriculados -->
+    <div class="card">
+      <div class="section-header">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <div class="section-title">Lista de Matriculados Activos</div>
+          <span id="badgeFechaGuardada" class="badge-info oculto"></span>
+        </div>
+        <button id="btnGuardarAsis" type="button" class="btn btn-success" onclick="guardarAsistenciaWeb()">
+          Guardar Asistencia del Viernes
+        </button>
+      </div>
+      <div id="contenedorListaHermanos" class="lista-hermanos"></div>
+    </div>
+
+    <!-- Sección Multas (se oculta automáticamente en meses cerrados) -->
+    <div id="seccionMultas" class="card">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Multas por Asistencia (Sin polo)</div>
+          <div id="resumenMultasTexto" class="multas-resumen">Marca "Sin polo" en la lista de asistencia para registrar multas de esta fecha.</div>
+        </div>
+        <button id="btnGuardarMultas" type="button" class="btn btn-primary" onclick="guardarMultasWeb()">
+          Guardar Multas de la Fecha
+        </button>
+      </div>
+    </div>
   </div>
 
-  <!-- Ventana flotante: Resumen Semanal -->
-  <aside id="panel-resumen" class="floating-drawer hidden" aria-label="Resumen Semanal" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
-    <div class="bg-blue-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="text-xs font-bold tracking-wide">Resumen Semanal</span>
-        <span id="badge-fecha-resumen" class="bg-blue-900/80 text-blue-100 text-[10px] font-bold px-2 py-0.5 rounded">—</span>
-      </div>
-      <button type="button" onclick="cerrarPanelFlotante('resumen')" title="Ocultar ventana" class="bg-blue-950/75 hover:bg-blue-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
-        ▸ Ocultar
-      </button>
-    </div>
-    <div class="px-3 pt-2 pb-1.5 bg-blue-50/70 border-b border-blue-100">
-      <label for="resumen-semana-select" class="block text-[10px] font-bold text-blue-900 uppercase mb-0.5">Buscar / Elegir Fecha</label>
-      <select id="resumen-semana-select" onchange="renderResumenSemanal(this.value)" class="w-full border border-blue-200 bg-white rounded px-2 py-1 text-[11px] font-semibold text-slate-800">
-        <option value="">Última semana</option>
-      </select>
-    </div>
-    <div id="widget-resumen-body" class="p-3 max-h-[26rem] overflow-y-auto text-[11px] space-y-1.5 bg-slate-50/90">
-      <p class="text-slate-500 text-center py-2">Cargando resumen...</p>
-    </div>
-  </aside>
+  <div id="toast" class="toast"></div>
 
-  <!-- Ventana flotante: Hermanos en Curso -->
-  <aside id="panel-curso" class="floating-drawer hidden" aria-label="Hermanos en curso de evangelismo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
-    <div class="bg-red-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
-        <span class="text-xs font-bold tracking-wide">Curso de Evangelismo</span>
-        <span id="badge-count-clases" class="bg-red-950/75 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
-      </div>
-      <button type="button" onclick="cerrarPanelFlotante('curso')" title="Ocultar ventana" class="bg-red-950/75 hover:bg-red-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
-        ▸ Ocultar
-      </button>
-    </div>
-    <div id="widget-clases-body" class="p-3 max-h-72 overflow-y-auto space-y-2 bg-red-50/40 text-xs">
-      <p class="text-slate-500 text-center py-2">Ningún hermano marcado en curso de evangelismo.</p>
-    </div>
-  </aside>
+  <script>
+    const OBRAS_LISTA = ["Los Olivos", "Nuevo Amanecer", "Los Heraldos", "SJL", "Belaunde"];
 
-  <!-- Ventana flotante: Multas por Polo -->
-  <aside id="panel-multas" class="floating-drawer hidden" aria-label="Multas por Polo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
-    <div class="bg-amber-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="text-xs font-bold tracking-wide">Multas Polo (S/ 1)</span>
-        <span id="badge-count-multas" class="bg-amber-950/75 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
-      </div>
-      <button type="button" onclick="cerrarPanelFlotante('multas')" title="Ocultar ventana" class="bg-amber-950/75 hover:bg-amber-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
-        ▸ Ocultar
-      </button>
-    </div>
-    <div id="widget-multas-body" class="p-3 max-h-80 overflow-y-auto space-y-2 bg-amber-50/40 text-xs">
-      <p class="text-slate-500 text-center py-2">Sin multas pendientes.</p>
-    </div>
-  </aside>
- 
-  <script src="app.js?v=4"></script>
+    let estadoApp = {
+      matriculados: [],
+      asistencia: [],
+      evangelismo: [],
+      multas_polo: []
+    };
+
+    // borradorLocal[fechaIso][idHermano] = { codigo, sinPolo, observacion }
+    let borradorAsistencia = {};
+    // borradorEv[fechaIso][obra] = { evangelizados, tratados, visitas }
+    let borradorEvangelismo = {};
+
+    function mostrarToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.style.display = "none";
+      }, 3200);
+    }
+
+    function obtenerPrimerViernesMes(anio, mesZeroBased) {
+      const d = new Date(anio, mesZeroBased, 1);
+      const diaSemana = d.getDay(); // 5 = Viernes
+      const offset = (5 - diaSemana + 7) % 7;
+      return new Date(anio, mesZeroBased, 1 + offset, 23, 59, 59, 999);
+    }
+
+    function esFechaMesCerrado(fechaIso) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fechaIso || ""))) return false;
+
+      const hoy = new Date();
+      const anioActual = hoy.getFullYear();
+      const mesActual = hoy.getMonth();
+      const primerViernesActual = obtenerPrimerViernesMes(anioActual, mesActual);
+
+      const anioReg = Number(fechaIso.substring(0, 4));
+      const mesReg = Number(fechaIso.substring(5, 7)) - 1;
+
+      const ymActual = anioActual * 12 + mesActual;
+      const ymReg = anioReg * 12 + mesReg;
+
+      if (hoy > primerViernesActual && ymReg < ymActual) {
+        return true;
+      }
+      if (hoy <= primerViernesActual && ymReg < (ymActual - 1)) {
+        return true;
+      }
+      return false;
+    }
+
+    function obtenerUltimoViernesIso() {
+      const d = new Date();
+      const diff = (d.getDay() - 5 + 7) % 7;
+      d.setDate(d.getDate() - diff);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function inicializarFechasGuardadas() {
+      const savedUrl = localStorage.getItem("arca_url_webapp");
+      const savedPin = localStorage.getItem("arca_pin_webapp");
+      if (savedUrl) document.getElementById("urlWebApp").value = savedUrl;
+      if (savedPin) document.getElementById("pinWebApp").value = savedPin;
+      document.getElementById("fechaViernes").value = obtenerUltimoViernesIso();
+    }
+
+    function llamarApiJsonp(paramsObj) {
+      return new Promise((resolve, reject) => {
+        const urlBase = document.getElementById("urlWebApp").value.trim();
+        const pin = document.getElementById("pinWebApp").value.trim();
+        if (!urlBase) {
+          reject(new Error("Ingresa primero la URL de implementación de tu Web App."));
+          return;
+        }
+        localStorage.setItem("arca_url_webapp", urlBase);
+        localStorage.setItem("arca_pin_webapp", pin);
+
+        const cbName = "cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+
+        window[cbName] = function (data) {
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+          resolve(data);
+        };
+
+        script.onerror = function () {
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+          reject(new Error("Error de conexión con Google Apps Script."));
+        };
+
+        const payload = encodeURIComponent(JSON.stringify({ ...paramsObj, pin }));
+        const sep = urlBase.indexOf("?") === -1 ? "?" : "&";
+        script.src = `${urlBase}${sep}callback=${cbName}&payload=${payload}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function cargarDatos() {
+      try {
+        const res = await llamarApiJsonp({ action: "getAll" });
+        if (res.status !== "ok") {
+          mostrarToast(res.message || "No se pudieron cargar los datos.");
+          return;
+        }
+        estadoApp.matriculados = res.matriculados || [];
+        estadoApp.asistencia = res.asistencia || [];
+        estadoApp.evangelismo = res.evangelismo || [];
+        estadoApp.multas_polo = res.multas_polo || [];
+        renderTodo();
+        mostrarToast("Datos actualizados.");
+      } catch (err) {
+        mostrarToast(err.message);
+      }
+    }
+
+    function asegurarBorradorFecha(fechaIso) {
+      if (!borradorAsistencia[fechaIso]) {
+        borradorAsistencia[fechaIso] = {};
+        const regsFecha = estadoApp.asistencia.filter(r => String(r.Fecha || "").substring(0, 10) === fechaIso);
+        const multasFecha = estadoApp.multas_polo.filter(m => String(m.Fecha_Multa || "").substring(0, 10) === fechaIso && m.Estado_Pago !== "Anulado");
+
+        estadoApp.matriculados.forEach(h => {
+          const idH = String(h.ID_Hermano || "").trim();
+          const reg = regsFecha.find(r => String(r.ID_Hermano || "").trim() === idH);
+          const tieneMulta = multasFecha.some(m => String(m.ID_Hermano || "").trim() === idH);
+          borradorAsistencia[fechaIso][idH] = {
+            codigo: reg ? Number(reg.Codigo) : 1,
+            sinPolo: tieneMulta,
+            observacion: reg ? String(reg.Observacion || "") : ""
+          };
+        });
+      }
+
+      if (!borradorEvangelismo[fechaIso]) {
+        borradorEvangelismo[fechaIso] = {};
+        const evFecha = estadoApp.evangelismo.filter(e => String(e.Fecha || "").substring(0, 10) === fechaIso);
+        OBRAS_LISTA.forEach(obra => {
+          const found = evFecha.find(e => String(e.Obra || "").trim() === obra);
+          borradorEvangelismo[fechaIso][obra] = {
+            evangelizados: found && found.Evangelizados !== "" ? Number(found.Evangelizados) : 0,
+            tratados: found && found.Tratados_Entregados !== "" ? Number(found.Tratados_Entregados) : 0,
+            visitas: found && found.Visitas !== "" ? Number(found.Visitas) : 0
+          };
+        });
+      }
+    }
+
+    function renderTodo() {
+      const fechaIso = document.getElementById("fechaViernes").value || obtenerUltimoViernesIso();
+      const obraFiltro = document.getElementById("filtroObra").value || "TODAS";
+      const cerrado = esFechaMesCerrado(fechaIso);
+
+      asegurarBorradorFecha(fechaIso);
+
+      const indicador = document.getElementById("indicadorPeriodo");
+      if (cerrado) {
+        indicador.textContent = `Periodo cerrado (${fechaIso.substring(0, 7)}) — Solo lectura en Web App`;
+        indicador.className = "status-pill cerrado";
+      } else {
+        indicador.textContent = `Periodo habilitado (${fechaIso.substring(0, 7)}) — Edición activa`;
+        indicador.className = "status-pill";
+      }
+
+      renderEvangelismo(fechaIso, obraFiltro, cerrado);
+      renderListaHermanos(fechaIso, obraFiltro, cerrado);
+      renderMultasSeccion(fechaIso, obraFiltro, cerrado);
+    }
+
+    function renderEvangelismo(fechaIso, obraFiltro, cerrado) {
+      const btnGuardarEv = document.getElementById("btnGuardarEv");
+      const subtituloEv = document.getElementById("subtituloEv");
+      const cont = document.getElementById("contenedorObrasEv");
+
+      if (cerrado) {
+        btnGuardarEv.classList.add("oculto");
+        subtituloEv.textContent = "Mes cerrado: registro histórico en solo lectura.";
+      } else {
+        btnGuardarEv.classList.remove("oculto");
+        subtituloEv.textContent = "Ingresa el número de visitas por obra para sumarlas en el Resumen Semanal y estadísticas.";
+      }
+
+      const obrasVisibles = obraFiltro === "TODAS" ? OBRAS_LISTA : [obraFiltro];
+      cont.innerHTML = "";
+
+      obrasVisibles.forEach(obra => {
+        const datos = borradorEvangelismo[fechaIso][obra] || { evangelizados: 0, tratados: 0, visitas: 0 };
+        const box = document.createElement("div");
+        box.className = "obra-box";
+
+        const readonlyAttr = cerrado ? "readonly disabled" : "";
+
+        box.innerHTML = `
+          <h4>${obra}</h4>
+          <div class="obra-inputs">
+            <div>
+              <span>Evang.</span>
+              <input type="number" min="0" value="${datos.evangelizados}" ${readonlyAttr}
+                onchange="actualizarEv('${fechaIso}', '${obra}', 'evangelizados', this.value)" />
+            </div>
+            <div>
+              <span>Tratados</span>
+              <input type="number" min="0" value="${datos.tratados}" ${readonlyAttr}
+                onchange="actualizarEv('${fechaIso}', '${obra}', 'tratados', this.value)" />
+            </div>
+            <div>
+              <span class="visitas-lbl">Visitas</span>
+              <input type="number" min="0" value="${datos.visitas}" ${readonlyAttr}
+                onchange="actualizarEv('${fechaIso}', '${obra}', 'visitas', this.value)" />
+            </div>
+          </div>
+        `;
+        cont.appendChild(box);
+      });
+    }
+
+    function actualizarEv(fechaIso, obra, campo, valor) {
+      if (esFechaMesCerrado(fechaIso)) return;
+      asegurarBorradorFecha(fechaIso);
+      borradorEvangelismo[fechaIso][obra][campo] = Number(valor) || 0;
+    }
+
+    function obtenerEtiquetaEstado(codigo) {
+      const cod = Number(codigo);
+      if (cod === 1) return { texto: "Presente", clase: "pill-1" };
+      if (cod === 2) return { texto: "Justif.", clase: "pill-2" };
+      if (cod === 0) return { texto: "Injust.", clase: "pill-0" };
+      return { texto: "Sin dato", clase: "pill-vacio" };
+    }
+
+    function renderListaHermanos(fechaIso, obraFiltro, cerrado) {
+      const btnGuardarAsis = document.getElementById("btnGuardarAsis");
+      const badgeGuardada = document.getElementById("badgeFechaGuardada");
+      const cont = document.getElementById("contenedorListaHermanos");
+
+      const yaGuardada = estadoApp.asistencia.some(r => String(r.Fecha || "").substring(0, 10) === fechaIso);
+
+      if (cerrado) {
+        btnGuardarAsis.classList.add("oculto");
+        badgeGuardada.classList.add("oculto");
+      } else {
+        btnGuardarAsis.classList.remove("oculto");
+        if (yaGuardada) {
+          const [y, m, d] = fechaIso.split("-");
+          badgeGuardada.textContent = `Fecha ya guardada (${d}-${m}-${y}) — Cambia solo lo necesario`;
+          badgeGuardada.classList.remove("oculto");
+        } else {
+          badgeGuardada.classList.add("oculto");
+        }
+      }
+
+      const listaFiltrada = estadoApp.matriculados.filter(h => {
+        const estadoH = String(h.Estado || "Activo").trim();
+        if (estadoH === "Inactivo") return false;
+        if (obraFiltro !== "TODAS" && String(h.Obra || "").trim() !== obraFiltro) return false;
+        return true;
+      });
+
+      cont.innerHTML = "";
+
+      listaFiltrada.forEach(h => {
+        const idH = String(h.ID_Hermano || "").trim();
+        const nombre = String(h.Nombres_Apellidos || "").trim();
+        const obra = String(h.Obra || "").trim();
+        const estadoH = String(h.Estado || "").trim();
+        const regBorrador = borradorAsistencia[fechaIso][idH] || { codigo: 1, sinPolo: false, observacion: "" };
+
+        const fila = document.createElement("div");
+        fila.className = cerrado ? "fila-hermano cerrada" : "fila-hermano";
+
+        const badgeCurso = estadoH === "En Clases" ? `<span class="tag-curso">En Curso</span>` : "";
+
+        if (cerrado) {
+          const est = obtenerEtiquetaEstado(regBorrador.codigo);
+          fila.innerHTML = `
+            <div class="hermano-info">
+              <span class="hermano-id">${idH}</span>
+              <span class="hermano-nombre">${nombre}</span>
+              <span class="hermano-obra">(${obra})</span>
+              ${badgeCurso}
+            </div>
+            <div class="estado-solo-lectura-col">
+              <span class="pill-estado-fijo ${est.clase}">${est.texto}</span>
+            </div>
+          `;
+        } else {
+          const codActual = Number(regBorrador.codigo);
+          const checkedAttr = regBorrador.sinPolo ? "checked" : "";
+          fila.innerHTML = `
+            <div class="hermano-info">
+              <span class="hermano-id">${idH}</span>
+              <span class="hermano-nombre">${nombre}</span>
+              <span class="hermano-obra">(${obra})</span>
+              ${badgeCurso}
+            </div>
+            <div class="controles-edicion">
+              <button type="button" class="btn-estado ${codActual === 1 ? "active-1" : ""}"
+                onclick="setCodigoAsis('${fechaIso}', '${idH}', 1)">Presente</button>
+              <button type="button" class="btn-estado ${codActual === 2 ? "active-2" : ""}"
+                onclick="setCodigoAsis('${fechaIso}', '${idH}', 2)">Justif.</button>
+              <button type="button" class="btn-estado ${codActual === 0 ? "active-0" : ""}"
+                onclick="setCodigoAsis('${fechaIso}', '${idH}', 0)">Injust.</button>
+              <label class="sin-polo-label">
+                <input type="checkbox" ${checkedAttr}
+                  onchange="setSinPoloAsis('${fechaIso}', '${idH}', this.checked)" />
+                <span>Sin polo</span>
+              </label>
+              <input type="text" class="nota-input" placeholder="Nota..." value="${regBorrador.observacion.replace(/"/g, "&quot;")}"
+                onchange="setNotaAsis('${fechaIso}', '${idH}', this.value)" />
+            </div>
+          `;
+        }
+
+        cont.appendChild(fila);
+      });
+    }
+
+    function setCodigoAsis(fechaIso, idH, codigo) {
+      if (esFechaMesCerrado(fechaIso)) return;
+      asegurarBorradorFecha(fechaIso);
+      borradorAsistencia[fechaIso][idH].codigo = codigo;
+      renderTodo();
+    }
+
+    function setSinPoloAsis(fechaIso, idH, checked) {
+      if (esFechaMesCerrado(fechaIso)) return;
+      asegurarBorradorFecha(fechaIso);
+      borradorAsistencia[fechaIso][idH].sinPolo = checked;
+      renderMultasSeccion(fechaIso, document.getElementById("filtroObra").value || "TODAS", false);
+    }
+
+    function setNotaAsis(fechaIso, idH, nota) {
+      if (esFechaMesCerrado(fechaIso)) return;
+      asegurarBorradorFecha(fechaIso);
+      borradorAsistencia[fechaIso][idH].observacion = nota;
+    }
+
+    function renderMultasSeccion(fechaIso, obraFiltro, cerrado) {
+      const seccionMultas = document.getElementById("seccionMultas");
+      if (cerrado) {
+        seccionMultas.classList.add("oculto");
+        return;
+      }
+      seccionMultas.classList.remove("oculto");
+
+      const marcados = estadoApp.matriculados.filter(h => {
+        const idH = String(h.ID_Hermano || "").trim();
+        if (obraFiltro !== "TODAS" && String(h.Obra || "").trim() !== obraFiltro) return false;
+        return Boolean(borradorAsistencia[fechaIso] && borradorAsistencia[fechaIso][idH] && borradorAsistencia[fechaIso][idH].sinPolo);
+      });
+
+      const resumenEl = document.getElementById("resumenMultasTexto");
+      resumenEl.textContent = marcados.length > 0
+        ? `Marcados "Sin polo" en esta fecha: ${marcados.length} hermano(s).`
+        : `No hay hermanos marcados "Sin polo" en esta fecha.`;
+    }
+
+    async function guardarEvangelismoWeb() {
+      const fechaIso = document.getElementById("fechaViernes").value;
+      const obraFiltro = document.getElementById("filtroObra").value || "TODAS";
+      if (esFechaMesCerrado(fechaIso)) {
+        mostrarToast("Este mes ya está cerrado para edición desde la Web App.");
+        return;
+      }
+
+      asegurarBorradorFecha(fechaIso);
+      const obrasVisibles = obraFiltro === "TODAS" ? OBRAS_LISTA : [obraFiltro];
+      const listaEv = obrasVisibles.map(obra => ({
+        obra,
+        evangelizados: borradorEvangelismo[fechaIso][obra].evangelizados,
+        tratados: borradorEvangelismo[fechaIso][obra].tratados,
+        visitas: borradorEvangelismo[fechaIso][obra].visitas
+      }));
+
+      try {
+        const res = await llamarApiJsonp({
+          action: "saveEvangelismo",
+          fecha: fechaIso,
+          evangelismo: listaEv
+        });
+        if (res.status !== "ok") {
+          mostrarToast(res.message || "Error al guardar evangelismo.");
+          return;
+        }
+        await cargarDatos();
+        mostrarToast("Evangelismo y visitas guardados.");
+      } catch (err) {
+        mostrarToast(err.message);
+      }
+    }
+
+    async function guardarAsistenciaWeb() {
+      const fechaIso = document.getElementById("fechaViernes").value;
+      const obraFiltro = document.getElementById("filtroObra").value || "TODAS";
+      if (esFechaMesCerrado(fechaIso)) {
+        mostrarToast("Este mes ya está cerrado para edición desde la Web App.");
+        return;
+      }
+
+      asegurarBorradorFecha(fechaIso);
+      const registros = [];
+
+      estadoApp.matriculados.forEach(h => {
+        const estadoH = String(h.Estado || "Activo").trim();
+        if (estadoH === "Inactivo") return;
+        const idH = String(h.ID_Hermano || "").trim();
+        const obra = String(h.Obra || "").trim();
+        if (obraFiltro !== "TODAS" && obra !== obraFiltro) return;
+
+        const b = borradorAsistencia[fechaIso][idH] || { codigo: 1, observacion: "" };
+        registros.push({
+          id_hermano: idH,
+          nombre: String(h.Nombres_Apellidos || "").trim(),
+          obra,
+          codigo: b.codigo,
+          observacion: b.observacion || ""
+        });
+      });
+
+      try {
+        const res = await llamarApiJsonp({
+          action: "saveAsistencia",
+          fecha: fechaIso,
+          obraFiltro,
+          registros
+        });
+        if (res.status !== "ok") {
+          mostrarToast(res.message || "Error al guardar asistencia.");
+          return;
+        }
+        await cargarDatos();
+        mostrarToast("Asistencia guardada.");
+      } catch (err) {
+        mostrarToast(err.message);
+      }
+    }
+
+    async function guardarMultasWeb() {
+      const fechaIso = document.getElementById("fechaViernes").value;
+      const obraFiltro = document.getElementById("filtroObra").value || "TODAS";
+      if (esFechaMesCerrado(fechaIso)) {
+        mostrarToast("Este mes ya está cerrado para edición desde la Web App.");
+        return;
+      }
+
+      asegurarBorradorFecha(fechaIso);
+      const multas = [];
+
+      estadoApp.matriculados.forEach(h => {
+        const idH = String(h.ID_Hermano || "").trim();
+        const obra = String(h.Obra || "").trim();
+        if (obraFiltro !== "TODAS" && obra !== obraFiltro) return;
+
+        const b = borradorAsistencia[fechaIso][idH];
+        if (b && b.sinPolo) {
+          multas.push({
+            id_hermano: idH,
+            nombre: String(h.Nombres_Apellidos || "").trim(),
+            obra,
+            monto: 1,
+            observacion: b.observacion || "Sin polo el viernes"
+          });
+        }
+      });
+
+      try {
+        const res = await llamarApiJsonp({
+          action: "guardarMultasAsistencia",
+          fecha: fechaIso,
+          obraFiltro,
+          multas
+        });
+        if (res.status !== "ok") {
+          mostrarToast(res.message || "Error al guardar multas.");
+          return;
+        }
+        await cargarDatos();
+        mostrarToast("Multas de la fecha guardadas.");
+      } catch (err) {
+        mostrarToast(err.message);
+      }
+    }
+
+    inicializarFechasGuardadas();
+    renderTodo();
+    if (document.getElementById("urlWebApp").value.trim()) {
+      cargarDatos();
+    }
+  </script>
 </body>
 </html>
