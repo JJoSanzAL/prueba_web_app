@@ -2017,4 +2017,3 @@ async function anularMultaPolo(idMulta) {
   renderWidgetMultas();
   await enviarAccion({ action: "anularMultaPolo", id_multa: idMulta });
 }
-```[cite: 3]
