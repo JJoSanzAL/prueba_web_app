@@ -917,9 +917,9 @@ function renderDashboard() {
     data: {
       labels,
       datasets: [
-        { label: "Presentes (1)", data: seriePres, backgroundColor: "#16a34a" },
-        { label: "F. Justificada (2)", data: serieJust, backgroundColor: "#f59e0b" },
-        { label: "F. Injustificada (0)", data: serieInj, backgroundColor: "#dc2626" }
+        { label: "Presentes", data: seriePres, backgroundColor: "#16a34a" },
+        { label: "F. Justificada", data: serieJust, backgroundColor: "#f59e0b" },
+        { label: "F. Injustificada", data: serieInj, backgroundColor: "#dc2626" }
       ]
     },
     options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
@@ -1301,18 +1301,63 @@ function renderListaAsistencia() {
     const sedeActual = st.sedeAsistencia || sedeBase;
     const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
 
-    const controlesPresenteHtml = esPresente ? `
-      <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold ${bloqueadoMes ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} select-none transition ${st.enVan ? "bg-sky-100 text-sky-900 border-sky-400" : "bg-white text-slate-600 border-slate-300 hover:bg-sky-50"}">
-        <input type="checkbox" ${st.enVan ? "checked" : ""} ${bloqueadoMes ? "disabled" : ""} onchange="setEnVan('${m.ID}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-        <span>Van</span>
-      </label>
-      <div class="inline-flex items-center gap-1 bg-white border ${sedeActual !== sedeBase ? "border-indigo-400 bg-indigo-50/60" : "border-slate-300"} rounded px-1.5 py-1 text-xs">
-        <span class="select-none" title="Sede de asistencia">📍</span>
-        <select ${bloqueadoMes ? "disabled" : ""} onchange="setSedeAsistencia('${m.ID}', this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none ${bloqueadoMes ? "cursor-not-allowed" : "cursor-pointer"} text-xs pr-0.5">
-          ${opcionesSede.map(op => `<option value="${op}" ${op === sedeActual ? "selected" : ""}>${op}</option>`).join("")}
-        </select>
-      </div>
-    ` : "";
+    let controlesHtml = "";
+
+    if (bloqueadoMes) {
+      const partesBloqueo = [];
+      if (st.codigo === 1) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 text-white">Presente</span>`);
+      } else if (st.codigo === 2) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-500 text-white">Justif.</span>`);
+      } else if (st.codigo === 0) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white">Injust.</span>`);
+      } else {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-400">Sin registro</span>`);
+      }
+
+      if (st.sinPolo) {
+        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
+      }
+      if (esPresente && st.enVan) {
+        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
+      }
+      if (esPresente && sedeActual && normalizarObraTexto(sedeActual) !== normalizarObraTexto(sedeBase)) {
+        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
+      }
+
+      controlesHtml = partesBloqueo.join("");
+    } else {
+      const controlesPresenteHtml = esPresente ? `
+        <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.enVan ? "bg-sky-100 text-sky-900 border-sky-400" : "bg-white text-slate-600 border-slate-300 hover:bg-sky-50"}">
+          <input type="checkbox" ${st.enVan ? "checked" : ""} onchange="setEnVan('${m.ID}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+          <span>Van</span>
+        </label>
+        <div class="inline-flex items-center gap-1 bg-white border ${sedeActual !== sedeBase ? "border-indigo-400 bg-indigo-50/60" : "border-slate-300"} rounded px-1.5 py-1 text-xs">
+          <span class="select-none" title="Sede de asistencia">📍</span>
+          <select onchange="setSedeAsistencia('${m.ID}', this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs pr-0.5">
+            ${opcionesSede.map(op => `<option value="${op}" ${op === sedeActual ? "selected" : ""}>${op}</option>`).join("")}
+          </select>
+        </div>
+      ` : "";
+
+      controlesHtml = `
+        ${[
+          { c: 1, lbl: "Presente", cls: "bg-emerald-600 text-white" },
+          { c: 2, lbl: "Justif.", cls: "bg-amber-500 text-white" },
+          { c: 0, lbl: "Injust.", cls: "bg-red-600 text-white" }
+        ].map(btn => `
+          <button type="button" onclick="setCodigo('${m.ID}', ${btn.c})"
+            class="px-2.5 py-1.5 rounded text-xs font-bold border transition ${st.codigo === btn.c ? btn.cls + ' border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
+            ${btn.lbl}
+          </button>
+        `).join("")}
+        <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
+          <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+          <span>Sin polo</span>
+        </label>
+        ${controlesPresenteHtml}
+      `;
+    }
 
     return `
       <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 ${bloqueado ? "bg-red-50/40" : "hover:bg-slate-50"}">
@@ -1323,21 +1368,7 @@ function renderListaAsistencia() {
           ${badgeCurso}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          ${[
-            { c: 1, lbl: "1 • Presente", cls: "bg-emerald-600 text-white" },
-            { c: 2, lbl: "2 • Justif.", cls: "bg-amber-500 text-white" },
-            { c: 0, lbl: "0 • Injust.", cls: "bg-red-600 text-white" }
-          ].map(btn => `
-            <button type="button" ${bloqueadoMes ? "disabled" : ""} onclick="setCodigo('${m.ID}', ${btn.c})"
-              class="px-2.5 py-1.5 rounded text-xs font-bold border transition ${bloqueadoMes ? "opacity-60 cursor-not-allowed" : ""} ${st.codigo === btn.c ? btn.cls + ' border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
-              ${btn.lbl}
-            </button>
-          `).join("")}
-          <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold ${bloqueadoMes ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
-            <input type="checkbox" ${st.sinPolo ? "checked" : ""} ${bloqueadoMes ? "disabled" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
-            <span>Sin polo</span>
-          </label>
-          ${controlesPresenteHtml}
+          ${controlesHtml}
         </div>
       </div>
     `;
@@ -2017,3 +2048,4 @@ async function anularMultaPolo(idMulta) {
   renderWidgetMultas();
   await enviarAccion({ action: "anularMultaPolo", id_multa: idMulta });
 }
+```[cite: 3]
