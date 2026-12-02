@@ -233,6 +233,28 @@ function obtenerObraEnFecha(hermano, fechaIso, registroAsisExistente) {
   return normalizarObraTexto(obraActual) || obraActual || OBRAS[0];
 }
 
+function parsearCodigoAsistencia(val, obs) {
+  const obsNorm = String(obs || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+
+  if (obsNorm.includes("limpieza") || obsNorm.includes("suspension")) {
+    return null;
+  }
+
+  if (val === "" || val === null || val === undefined) {
+    return null;
+  }
+
+  const num = Number(String(val).trim());
+  if (!Number.isFinite(num)) return null;
+  if (num === 3) return 1;
+  if (num === 0 || num === 1 || num === 2) return num;
+  return null;
+}
+
 function obtenerViernesMasReciente(fechaBase) {
   const d = new Date(fechaBase.getFullYear(), fechaBase.getMonth(), fechaBase.getDate());
   const diff = (d.getDay() + 2) % 7;
@@ -898,9 +920,9 @@ function renderDashboard() {
 
   const asisActivos = asisFiltrada.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
-  const pres = asisActivos.filter(r => Number(r.Codigo) === 1).length;
-  const just = asisActivos.filter(r => Number(r.Codigo) === 2).length;
-  const inj = asisActivos.filter(r => Number(r.Codigo) === 0).length;
+  const pres = asisActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 1).length;
+  const just = asisActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 2).length;
+  const inj = asisActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 0).length;
 
   const fechasConsideradas = [...new Set([
     ...asisFiltrada.map(r => claveFecha(r.Fecha)),
@@ -949,21 +971,21 @@ function renderDashboard() {
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    Number(r.Codigo) === 1
+    parsearCodigoAsistencia(r.Codigo, r.Observacion) === 1
   ).length);
 
   const serieJust = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    Number(r.Codigo) === 2
+    parsearCodigoAsistencia(r.Codigo, r.Observacion) === 2
   ).length);
 
   const serieInj = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    Number(r.Codigo) === 0
+    parsearCodigoAsistencia(r.Codigo, r.Observacion) === 0
   ).length);
 
   const serieEv = claves.map(c => DB.evangelismo
@@ -1103,9 +1125,9 @@ function renderResumenSemanal(fechaElegida) {
   const asisSemActivos = asisSem.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), fechaTarget));
 
   const matriculadosTotal = DB.matriculados.filter(m => !estaInactivoEnFecha(m, fechaTarget) && !estaBloqueadoEnFecha(m, fechaTarget)).length;
-  const presentes = asisSemActivos.filter(r => Number(r.Codigo) === 1);
-  const just = asisSemActivos.filter(r => Number(r.Codigo) === 2).length;
-  const injMarcadas = asisSemActivos.filter(r => Number(r.Codigo) === 0).length;
+  const presentes = asisSemActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 1);
+  const just = asisSemActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 2).length;
+  const injMarcadas = asisSemActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 0).length;
 
   const registradosUnicos = new Set(asisSemActivos.map(r => String(r.ID_Hermano || "").trim())).size;
   const sinRegistrar = registradosUnicos < matriculadosTotal ? Math.max(0, matriculadosTotal - registradosUnicos) : 0;
@@ -1334,8 +1356,7 @@ function cargarFormularioFecha() {
 
   DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha)).forEach(m => {
     const found = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
-    const codGuardado = (found !== undefined && found.Codigo !== "" && found.Codigo !== null) ? Number(found.Codigo) : null;
-    const codigoNormalizado = codGuardado === 3 ? 1 : codGuardado;
+    const codigoNormalizado = found ? parsearCodigoAsistencia(found.Codigo, found.Observacion) : null;
     const esPresenteGuardado = codigoNormalizado === 1;
 
     const multaGuardada = (DB.multasPolo || []).some(mp =>
