@@ -9,7 +9,15 @@ const PERIODOS_CUOTAS = [
   "2027-01", "2027-02"
 ];
 
-let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [], historialInactividad: [], multasPolo: [] };
+let DB = {
+  matriculados: [],
+  asistencia: [],
+  evangelismo: [],
+  cuotas: [],
+  historialInactividad: [],
+  historialCurso: [],
+  multasPolo: []
+};
 let formState = {};
 let visitasCache = {};
 let chartAsis = null, chartDona = null, chartEvang = null;
@@ -19,6 +27,7 @@ let memoriaPin = "";
 let pickerViernes = null;
 let pickersCandidatos = {};
 let panelAbiertoActual = null;
+let subtabMatriculadosActual = "activos";
 window.resumenCopiar = "";
 
 function getUrlActiva() {
@@ -50,6 +59,10 @@ function normalizarDB(data) {
     ? data.historial_inactividad
     : (Array.isArray(data?.historialInactividad) ? data.historialInactividad : []);
 
+  const rawCurso = Array.isArray(data?.historial_curso)
+    ? data.historial_curso
+    : (Array.isArray(data?.historialCurso) ? data.historialCurso : []);
+
   return {
     matriculados: Array.isArray(data?.matriculados) ? data.matriculados : [],
     asistencia: Array.isArray(data?.asistencia) ? data.asistencia : [],
@@ -62,6 +75,16 @@ function normalizarDB(data) {
       Fecha_Inicio: claveFecha(h.Fecha_Inicio || h.fecha_inicio),
       Fecha_Fin: claveFecha(h.Fecha_Fin || h.fecha_fin),
       Motivo: String(h.Motivo || h.motivo || "").trim()
+    })),
+    historialCurso: rawCurso.map(c => ({
+      ID_Registro: String(c.ID_Registro || c.id_registro || "").trim(),
+      ID_Hermano: String(c.ID_Hermano || c.id_hermano || "").trim(),
+      Nombres_Apellidos: String(c.Nombres_Apellidos || c.nombre || "").trim(),
+      Obra: String(c.Obra || c.Obras || c.obra || "").trim(),
+      Fecha_Inicio: claveFecha(c.Fecha_Inicio || c.fecha_inicio),
+      Fecha_Fin: claveFecha(c.Fecha_Fin || c.fecha_fin),
+      Resultado: String(c.Resultado || c.resultado || "").trim(),
+      Observacion: String(c.Observacion || c.observacion || "").trim()
     })),
     multasPolo: Array.isArray(data?.multas_polo) ? data.multas_polo : []
   };
@@ -112,6 +135,19 @@ function fechaDMA(val) {
   const iso = claveFecha(val);
   const p = iso.split("-");
   return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : String(val || "");
+}
+
+function calcularSemanasCurso(fechaInicioIso, fechaFinIso) {
+  const ini = claveFecha(fechaInicioIso);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) return 0;
+  const fin = /^\d{4}-\d{2}-\d{2}$/.test(claveFecha(fechaFinIso))
+    ? claveFecha(fechaFinIso)
+    : fechaLocalIso(new Date());
+
+  const dIni = new Date(Number(ini.slice(0, 4)), Number(ini.slice(5, 7)) - 1, Number(ini.slice(8, 10)));
+  const dFin = new Date(Number(fin.slice(0, 4)), Number(fin.slice(5, 7)) - 1, Number(fin.slice(8, 10)));
+  const diffDias = Math.max(0, Math.round((dFin.getTime() - dIni.getTime()) / 86400000));
+  return Math.max(1, Math.ceil(diffDias / 7));
 }
 
 function mesClave(val, fechaVal) {
@@ -195,11 +231,34 @@ function obtenerSiguienteViernesIso(fechaBaseIso) {
 }
 
 function estaBloqueadoEnFecha(hermano, fechaConsultaIso) {
-  if (normalizarEstado(hermano.Estado) !== "En Clases") return false;
-  const fCurso = claveFecha(hermano.Fecha_Curso);
-  if (!fCurso) return false;
-  if (!fechaConsultaIso) return false;
-  return fechaConsultaIso >= fCurso;
+  const fIso = claveFecha(fechaConsultaIso);
+  if (!fIso) return false;
+
+  const idH = typeof hermano === "object" && hermano !== null
+    ? String(hermano.ID || hermano.ID_Hermano || "").trim()
+    : String(hermano || "").trim();
+
+  if (idH && Array.isArray(DB.historialCurso) && DB.historialCurso.length > 0) {
+    const tramosCurso = DB.historialCurso.filter(c => String(c.ID_Hermano || "").trim() === idH);
+    if (tramosCurso.length > 0) {
+      return tramosCurso.some(t => {
+        const ini = claveFecha(t.Fecha_Inicio);
+        const fin = claveFecha(t.Fecha_Fin);
+        if (!ini || fIso < ini) return false;
+        if (!fin) return fIso >= ini;
+        return fIso >= ini && fIso < fin;
+      });
+    }
+  }
+
+  if (typeof hermano === "object" && hermano !== null) {
+    if (normalizarEstado(hermano.Estado) !== "En Clases") return false;
+    const fCurso = claveFecha(hermano.Fecha_Curso);
+    if (!fCurso) return false;
+    return fIso >= fCurso;
+  }
+
+  return false;
 }
 
 function estaInactivoEnFecha(hermanoOrId, fechaConsultaIso) {
@@ -563,6 +622,7 @@ function cambiarTab(tab) {
   if (targetView) targetView.classList.remove("hidden");
   if (targetTab) targetTab.classList.add("tab-active");
   if (tab === "candidatos") renderCandidatos();
+  if (tab === "matriculados") renderMatriculados();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -755,6 +815,41 @@ function actualizarTextoLineaEstado(elId, arr, unidad) {
   }
 }
 
+function calcularMetricasCursoPeriodo(mes, fecha, obra) {
+  let rangoIni = "";
+  let rangoFin = "";
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    rangoIni = fecha;
+    rangoFin = fecha;
+  } else if (/^\d{4}-\d{2}$/.test(mes)) {
+    const y = Number(mes.slice(0, 4));
+    const m0 = Number(mes.slice(5, 7)) - 1;
+    rangoIni = `${mes}-01`;
+    rangoFin = fechaLocalIso(new Date(y, m0 + 1, 0));
+  }
+
+  const registros = (DB.historialCurso || []).filter(c => {
+    if (obra !== "TODAS" && normalizarObraTexto(c.Obra) !== obra) return false;
+    const ini = claveFecha(c.Fecha_Inicio);
+    const fin = claveFecha(c.Fecha_Fin) || fechaLocalIso(new Date());
+    if (!ini) return false;
+    if (!rangoIni || !rangoFin) return true;
+    return ini <= rangoFin && fin >= rangoIni;
+  });
+
+  const hermanosUnicos = new Set(registros.map(r => String(r.ID_Hermano || "").trim()).filter(Boolean));
+  const semanasArr = registros.map(r => calcularSemanasCurso(r.Fecha_Inicio, r.Fecha_Fin)).filter(n => n > 0);
+  const promSemanas = semanasArr.length > 0
+    ? (semanasArr.reduce((a, b) => a + b, 0) / semanasArr.length).toFixed(1)
+    : "0";
+
+  return {
+    totalHermanos: hermanosUnicos.size,
+    promSemanas
+  };
+}
+
 function renderDashboard() {
   const mes = document.getElementById("filtro-mes").value;
   const fecha = document.getElementById("filtro-fecha").value;
@@ -797,6 +892,7 @@ function renderDashboard() {
   const totEvang = evangFiltrada.reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
   const totTrat = evangFiltrada.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
+  const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
   document.getElementById("kpi-presentes").textContent = pres;
   document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
@@ -806,6 +902,10 @@ function renderDashboard() {
   document.getElementById("kpi-injust").textContent = inj;
   document.getElementById("kpi-visitas").textContent = vis;
   document.getElementById("kpi-activos").textContent = activos;
+  const elCursoPer = document.getElementById("kpi-en-curso-periodo");
+  const elPromSem = document.getElementById("kpi-prom-semanas-curso");
+  if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
+  if (elPromSem) elPromSem.textContent = cursoMetrics.promSemanas;
 
   const groupKey = mes === "TODOS" ? "MES" : "FECHA";
   const unidadRef = groupKey === "MES" ? "mes anterior" : "semana anterior";
@@ -1134,9 +1234,12 @@ function renderWidgetClases() {
   }
   body.innerHTML = listaCurso.map(m => {
     const fCurso = claveFecha(m.Fecha_Curso);
-    const detalle = [m.Motivo_Clases || "En curso de evangelismo", fCurso ? `Desde: ${fechaDMA(fCurso)}` : ""]
-      .filter(Boolean)
-      .join(" • ");
+    const sem = fCurso ? calcularSemanasCurso(fCurso, "") : 0;
+    const detalle = [
+      m.Motivo_Clases || "En curso de evangelismo",
+      fCurso ? `Desde: ${fechaDMA(fCurso)}` : "",
+      sem > 0 ? `${sem} sem.` : ""
+    ].filter(Boolean).join(" • ");
     return `
       <div class="bg-white p-2.5 rounded-lg border border-red-200 flex items-center justify-between gap-2 shadow-sm">
         <div>
@@ -1284,7 +1387,7 @@ function renderListaAsistencia() {
     const bloqueado = bloqueadoMes || bloqueadoHermano;
     const est = normalizarEstado(m.Estado);
     const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
-    const badgeCurso = est === "En Clases"
+    const badgeCurso = bloqueadoHermano || est === "En Clases"
       ? `<span class="ml-2 text-[10px] font-extrabold ${bloqueadoHermano ? "bg-red-100 text-red-800 border-red-300" : "bg-amber-100 text-amber-800 border-amber-300"} border px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
       : (esCandidatoCurso(m)
         ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
@@ -1316,13 +1419,13 @@ function renderListaAsistencia() {
       }
 
       if (st.sinPolo) {
-        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
       }
       if (esPresente && st.enVan) {
-        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
       }
       if (esPresente && sedeActual && normalizarObraTexto(sedeActual) !== normalizarObraTexto(sedeBase)) {
-        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
       }
 
       controlesHtml = partesBloqueo.join("");
@@ -1587,8 +1690,36 @@ async function toggleCuota(idHermano, periodo, pagado) {
 }
 
 /* =========================================================
-   9. MATRICULADOS, CANDIDATOS Y ESTADOS
+   9. MATRICULADOS (ACTIVOS / EN CURSO / INACTIVOS), CANDIDATOS Y ESTADOS
    ========================================================= */
+function cambiarSubtabMatriculados(subtab) {
+  subtabMatriculadosActual = subtab;
+  const mapa = [
+    { key: "activos", id: "subtab-mat-activos", activeCls: "bg-emerald-800 text-white shadow-sm", idleCls: "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800" },
+    { key: "curso", id: "subtab-mat-curso", activeCls: "bg-red-700 text-white shadow-sm", idleCls: "bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-800" },
+    { key: "inactivos", id: "subtab-mat-inactivos", activeCls: "bg-slate-800 text-white shadow-sm", idleCls: "bg-slate-100 text-slate-700 hover:bg-slate-200" }
+  ];
+
+  mapa.forEach(item => {
+    const btn = document.getElementById(item.id);
+    if (!btn) return;
+    btn.className = `px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${item.key === subtab ? item.activeCls : item.idleCls}`;
+  });
+
+  const descEl = document.getElementById("subtab-mat-descripcion");
+  if (descEl) {
+    if (subtab === "activos") {
+      descEl.textContent = "Matriculados activos y sus faltas acumuladas en el mes.";
+    } else if (subtab === "curso") {
+      descEl.textContent = "Hermanos actualmente en curso y registro histórico de inicio/fin de curso.";
+    } else {
+      descEl.textContent = "Hermanos inactivos e historial de fechas de inactividad.";
+    }
+  }
+
+  renderMatriculados();
+}
+
 async function cambiarEstadoCursoHermano(idHermano, opcion) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
   if (!hermano) return;
@@ -1619,6 +1750,7 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
+  renderDashboard();
 
   await enviarAccion({
     action: "setEstadoHermano",
@@ -1626,12 +1758,14 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
     estado: nuevoEstado,
     motivo: motivo,
     fecha_curso: fechaCurso,
-    fecha_cambio: fechaRef
+    fecha_cambio: fechaRef,
+    fecha_fin: fechaRef
   });
 }
 
 async function aprobarHermano(id) {
   if (!confirm("¿Confirmas que este hermano aprobó las clases de evangelismo y vuelve a la campaña?")) return;
+  const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(new Date());
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   if (hermano) {
     hermano.Estado = "Activo";
@@ -1644,7 +1778,8 @@ async function aprobarHermano(id) {
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
-  await enviarAccion({ action: "aprobarHermano", id_hermano: id });
+  renderDashboard();
+  await enviarAccion({ action: "aprobarHermano", id_hermano: id, fecha_fin: fechaRef });
 }
 
 function obtenerMotivoHermano(m, inj, just) {
@@ -1663,8 +1798,141 @@ function obtenerMotivoHermano(m, inj, just) {
 
 function renderMatriculados() {
   const fechaConsulta = claveFecha(document.getElementById("reg-fecha")?.value);
+  const thead = document.getElementById("matriculados-thead");
   const tbody = document.getElementById("matriculados-tbody");
-  tbody.innerHTML = DB.matriculados.map(m => {
+  if (!thead || !tbody) return;
+
+  const listaActivos = DB.matriculados.filter(m => normalizarEstado(m.Estado) !== "Inactivo" && normalizarEstado(m.Estado) !== "En Clases");
+  const listaCursoActivos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "En Clases");
+  const listaInactivosActivos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Inactivo");
+
+  const cAct = document.getElementById("count-subtab-activos");
+  const cCur = document.getElementById("count-subtab-curso");
+  const cIna = document.getElementById("count-subtab-inactivos");
+  if (cAct) cAct.textContent = listaActivos.length;
+  if (cCur) cCur.textContent = listaCursoActivos.length;
+  if (cIna) cIna.textContent = listaInactivosActivos.length;
+
+  if (subtabMatriculadosActual === "curso") {
+    thead.innerHTML = `
+      <th class="px-4 py-3">ID</th>
+      <th class="px-4 py-3">Nombres y Apellidos</th>
+      <th class="px-4 py-3">Obra</th>
+      <th class="px-4 py-3">Fecha Inicio</th>
+      <th class="px-4 py-3">Fecha Fin / Semanas</th>
+      <th class="px-4 py-3">Resultado / Estado</th>
+      <th class="px-4 py-3">Acción</th>
+    `;
+
+    const registrosCurso = (DB.historialCurso && DB.historialCurso.length > 0)
+      ? DB.historialCurso.slice().reverse()
+      : listaCursoActivos.map(m => ({
+          ID_Hermano: m.ID,
+          Nombres_Apellidos: m.Nombres_Apellidos,
+          Obra: m.Obra,
+          Fecha_Inicio: claveFecha(m.Fecha_Curso),
+          Fecha_Fin: "",
+          Resultado: "En curso",
+          Observacion: m.Motivo_Clases || ""
+        }));
+
+    if (registrosCurso.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">No hay registros en el historial de curso.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = registrosCurso.map(c => {
+      const sem = calcularSemanasCurso(c.Fecha_Inicio, c.Fecha_Fin);
+      const resTxt = c.Resultado || "En curso";
+      const esEnCurso = resTxt.toLowerCase() === "en curso";
+      const badgeCls = esEnCurso
+        ? "bg-red-100 text-red-800"
+        : (resTxt.toLowerCase().includes("aprob") ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700");
+
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-mono text-slate-500">${c.ID_Hermano}</td>
+          <td class="px-4 py-2.5 font-semibold">${c.Nombres_Apellidos}</td>
+          <td class="px-4 py-2.5">${c.Obra}</td>
+          <td class="px-4 py-2.5">${c.Fecha_Inicio ? fechaDMA(c.Fecha_Inicio) : "—"}</td>
+          <td class="px-4 py-2.5">${c.Fecha_Fin ? fechaDMA(c.Fecha_Fin) : "En curso"} ${sem > 0 ? `<span class="text-slate-500">(${sem} sem.)</span>` : ""}</td>
+          <td class="px-4 py-2.5">
+            <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeCls}">${resTxt}</span>
+          </td>
+          <td class="px-4 py-2.5">
+            ${esEnCurso ? `
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="aprobarHermano('${c.ID_Hermano}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded">Aprobar</button>
+                <button type="button" onclick="cambiarEstadoCursoHermano('${c.ID_Hermano}', 'INACTIVO')" class="bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">Pasar a Inactivo</button>
+              </div>
+            ` : `<span class="text-slate-400 text-[11px]">${c.Observacion || "Cerrado"}</span>`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+    return;
+  }
+
+  if (subtabMatriculadosActual === "inactivos") {
+    thead.innerHTML = `
+      <th class="px-4 py-3">ID</th>
+      <th class="px-4 py-3">Nombres y Apellidos</th>
+      <th class="px-4 py-3">Obra</th>
+      <th class="px-4 py-3">Fecha Inicio</th>
+      <th class="px-4 py-3">Fecha Fin</th>
+      <th class="px-4 py-3">Motivo</th>
+      <th class="px-4 py-3">Acción</th>
+    `;
+
+    const tramosInactivos = (DB.historialInactividad && DB.historialInactividad.length > 0)
+      ? DB.historialInactividad.slice().reverse()
+      : listaInactivosActivos.map(m => ({
+          ID_Hermano: m.ID,
+          Nombres_Apellidos: m.Nombres_Apellidos,
+          Obra: m.Obra,
+          Fecha_Inicio: claveFecha(m.Fecha_Cambio_Estado),
+          Fecha_Fin: "",
+          Motivo: m.Motivo_Clases || "Inactivo"
+        }));
+
+    if (tramosInactivos.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">No hay registros en el historial de inactividad.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = tramosInactivos.map(h => {
+      const sigueInactivo = !h.Fecha_Fin && listaInactivosActivos.some(m => String(m.ID).trim() === String(h.ID_Hermano).trim());
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-mono text-slate-500">${h.ID_Hermano}</td>
+          <td class="px-4 py-2.5 font-semibold">${h.Nombres_Apellidos}</td>
+          <td class="px-4 py-2.5">${h.Obra}</td>
+          <td class="px-4 py-2.5">${h.Fecha_Inicio ? fechaDMA(h.Fecha_Inicio) : "—"}</td>
+          <td class="px-4 py-2.5">${h.Fecha_Fin ? fechaDMA(h.Fecha_Fin) : (sigueInactivo ? "Vigente" : "—")}</td>
+          <td class="px-4 py-2.5 text-slate-600">${h.Motivo || "Inactivo"}</td>
+          <td class="px-4 py-2.5">
+            ${sigueInactivo ? `
+              <button type="button" onclick="cambiarEstadoCursoHermano('${h.ID_Hermano}', 'ACTIVO')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">
+                Reactivar
+              </button>
+            ` : `<span class="text-slate-400 text-[11px]">—</span>`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+    return;
+  }
+
+  thead.innerHTML = `
+    <th class="px-4 py-3">ID</th>
+    <th class="px-4 py-3">Nombres y Apellidos</th>
+    <th class="px-4 py-3">Obra</th>
+    <th class="px-4 py-3">Estado / En Curso</th>
+    <th class="px-4 py-3">Faltas Mes Actual (Injust / Just)</th>
+    <th class="px-4 py-3">Motivo</th>
+  `;
+
+  tbody.innerHTML = listaActivos.map(m => {
     const est = normalizarEstado(m.Estado);
     const inj = Number(m.Injustificadas_Mes_Actual) || 0;
     const just = Number(m.Justificadas_Mes_Actual) || 0;
@@ -1679,28 +1947,23 @@ function renderMatriculados() {
 
     const etiquetaEst = (est === "Activo" && esCandidatoCurso(m)) ? "Candidato" : est;
 
-    let faltasHtml;
-    if (est === "Inactivo") {
-      faltasHtml = `<span class="text-slate-400 italic">No aplica (Inactivo)</span>`;
-    } else {
-      const clsInj = inj === 0
-        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-        : inj === 1
-          ? "bg-amber-100 text-amber-800 border-amber-300"
-          : "bg-red-100 text-red-800 border-red-300";
+    const clsInj = inj === 0
+      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+      : inj === 1
+        ? "bg-amber-100 text-amber-800 border-amber-300"
+        : "bg-red-100 text-red-800 border-red-300";
 
-      const clsJust = just === 0
-        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-        : (just === 1 || just === 2)
-          ? "bg-amber-100 text-amber-800 border-amber-300"
-          : "bg-red-100 text-red-800 border-red-300";
+    const clsJust = just === 0
+      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+      : (just === 1 || just === 2)
+        ? "bg-amber-100 text-amber-800 border-amber-300"
+        : "bg-red-100 text-red-800 border-red-300";
 
-      faltasHtml = `
-        <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsInj}">Injust: ${inj}</span>
-        <span class="mx-1 text-slate-400">|</span>
-        <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsJust}">Just: ${just}</span>
-      `;
-    }
+    const faltasHtml = `
+      <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsInj}">Injust: ${inj}</span>
+      <span class="mx-1 text-slate-400">|</span>
+      <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsJust}">Just: ${just}</span>
+    `;
 
     const fCurso = claveFecha(m.Fecha_Curso);
     const extraCurso = (est === "En Clases" && fCurso)
@@ -1902,13 +2165,15 @@ async function decidirCandidatoSiCurso(idHermano) {
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
+  renderDashboard();
 
   await enviarAccion({
     action: "setEstadoHermano",
     id_hermano: idHermano,
     estado: "En Clases",
     motivo,
-    fecha_curso: fechaCurso
+    fecha_curso: fechaCurso,
+    fecha_inicio: fechaCurso
   });
 }
 
