@@ -233,14 +233,49 @@ function obtenerObraEnFecha(hermano, fechaIso, registroAsisExistente) {
   return normalizarObraTexto(obraActual) || obraActual || OBRAS[0];
 }
 
-function parsearCodigoAsistencia(val, obs) {
-  const obsNorm = String(obs || "")
+function extraerTextoObservacion(regOrObs) {
+  if (!regOrObs) return "";
+  if (typeof regOrObs === "string") return regOrObs;
+  if (typeof regOrObs === "object") {
+    const keys = [
+      "Observacion", "observacion",
+      "Observaciones", "observaciones",
+      "Motivo", "motivo",
+      "Nota", "nota",
+      "Detalle", "detalle",
+      "Comentario", "comentario"
+    ];
+    return keys
+      .map(k => (regOrObs[k] !== undefined && regOrObs[k] !== null ? String(regOrObs[k]) : ""))
+      .filter(Boolean)
+      .join(" ");
+  }
+  return "";
+}
+
+function obtenerEtiquetaSuspension(regOrObs) {
+  const txt = extraerTextoObservacion(regOrObs).trim();
+  const txtNorm = txt
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
+    .replace(/[\u0300-\u036f]/g, "");
 
-  if (obsNorm.includes("limpieza") || obsNorm.includes("suspension")) {
+  if (txtNorm.includes("suspension") || txtNorm.includes("limpieza")) {
+    return txt || "Suspensión";
+  }
+  return "";
+}
+
+function parsearCodigoAsistencia(valOrReg, obsOpcional) {
+  let val = valOrReg;
+  let obsSource = obsOpcional;
+
+  if (valOrReg && typeof valOrReg === "object") {
+    val = valOrReg.Codigo;
+    obsSource = obsOpcional !== undefined ? obsOpcional : valOrReg;
+  }
+
+  if (obtenerEtiquetaSuspension(obsSource)) {
     return null;
   }
 
@@ -920,9 +955,9 @@ function renderDashboard() {
 
   const asisActivos = asisFiltrada.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
-  const pres = asisActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 1).length;
-  const just = asisActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 2).length;
-  const inj = asisActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 0).length;
+  const pres = asisActivos.filter(r => parsearCodigoAsistencia(r) === 1).length;
+  const just = asisActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
+  const inj = asisActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
 
   const fechasConsideradas = [...new Set([
     ...asisFiltrada.map(r => claveFecha(r.Fecha)),
@@ -971,21 +1006,21 @@ function renderDashboard() {
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    parsearCodigoAsistencia(r.Codigo, r.Observacion) === 1
+    parsearCodigoAsistencia(r) === 1
   ).length);
 
   const serieJust = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    parsearCodigoAsistencia(r.Codigo, r.Observacion) === 2
+    parsearCodigoAsistencia(r) === 2
   ).length);
 
   const serieInj = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    parsearCodigoAsistencia(r.Codigo, r.Observacion) === 0
+    parsearCodigoAsistencia(r) === 0
   ).length);
 
   const serieEv = claves.map(c => DB.evangelismo
@@ -1125,9 +1160,9 @@ function renderResumenSemanal(fechaElegida) {
   const asisSemActivos = asisSem.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), fechaTarget));
 
   const matriculadosTotal = DB.matriculados.filter(m => !estaInactivoEnFecha(m, fechaTarget) && !estaBloqueadoEnFecha(m, fechaTarget)).length;
-  const presentes = asisSemActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 1);
-  const just = asisSemActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 2).length;
-  const injMarcadas = asisSemActivos.filter(r => parsearCodigoAsistencia(r.Codigo, r.Observacion) === 0).length;
+  const presentes = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 1);
+  const just = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
+  const injMarcadas = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
 
   const registradosUnicos = new Set(asisSemActivos.map(r => String(r.ID_Hermano || "").trim())).size;
   const sinRegistrar = registradosUnicos < matriculadosTotal ? Math.max(0, matriculadosTotal - registradosUnicos) : 0;
@@ -1356,7 +1391,8 @@ function cargarFormularioFecha() {
 
   DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha)).forEach(m => {
     const found = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
-    const codigoNormalizado = found ? parsearCodigoAsistencia(found.Codigo, found.Observacion) : null;
+    const codigoNormalizado = found ? parsearCodigoAsistencia(found) : null;
+    const etiquetaSuspension = found && codigoNormalizado === null ? obtenerEtiquetaSuspension(found) : "";
     const esPresenteGuardado = codigoNormalizado === 1;
 
     const multaGuardada = (DB.multasPolo || []).some(mp =>
@@ -1374,6 +1410,7 @@ function cargarFormularioFecha() {
 
     formState[m.ID] = {
       codigo: codigoNormalizado,
+      suspension: etiquetaSuspension,
       sinPolo: multaGuardada,
       enVan: esPresenteGuardado ? vanGuardada : false,
       sedeAsistencia: esPresenteGuardado ? (OBRAS.includes(sedeGuardadaNorm) ? sedeGuardadaNorm : sedeBase) : sedeBase
@@ -1448,6 +1485,7 @@ function renderListaAsistencia() {
     const sedeBase = obraEnFecha;
     const st = formState[m.ID] || {
       codigo: null,
+      suspension: "",
       sinPolo: false,
       enVan: false,
       sedeAsistencia: sedeBase
@@ -1466,6 +1504,8 @@ function renderListaAsistencia() {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-500 text-white">Justif.</span>`);
       } else if (st.codigo === 0) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white">Injust.</span>`);
+      } else if (st.suspension) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`);
       } else if (bloqueadoHermano) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-300">En Curso</span>`);
       } else {
@@ -1497,7 +1537,12 @@ function renderListaAsistencia() {
         </div>
       ` : "";
 
+      const badgeSuspEdicion = (!st.codigo && st.suspension)
+        ? `<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`
+        : "";
+
       controlesHtml = `
+        ${badgeSuspEdicion}
         ${[
           { c: 1, lbl: "Presente", cls: "bg-emerald-600 text-white" },
           { c: 2, lbl: "Justif.", cls: "bg-amber-500 text-white" },
@@ -1541,10 +1586,13 @@ function setCodigo(id, cod) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   const nuevoCod = (formState[id].codigo === cod) ? null : cod;
   formState[id].codigo = nuevoCod;
+  if (nuevoCod !== null) {
+    formState[id].suspension = "";
+  }
   if (nuevoCod !== 1) {
     formState[id].enVan = false;
     formState[id].sedeAsistencia = sedeBase;
@@ -1563,7 +1611,7 @@ function setSinPolo(id, checked) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   formState[id].sinPolo = Boolean(checked);
   renderListaAsistencia();
@@ -1578,7 +1626,7 @@ function setEnVan(id, checked) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   formState[id].enVan = formState[id].codigo === 1 ? Boolean(checked) : false;
   renderListaAsistencia();
@@ -1593,7 +1641,7 @@ function setSedeAsistencia(id, sedeElegida) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   formState[id].sedeAsistencia = sedeElegida || sedeBase;
   renderListaAsistencia();
@@ -1616,7 +1664,14 @@ async function guardarSoloAsistencia() {
       return obraFiltro === "TODAS" || normalizarObraTexto(obraEnFecha) === obraFiltro;
     });
 
-  const sinMarcar = activosFiltrados.filter(m => !formState[m.ID] || formState[m.ID].codigo === null || formState[m.ID].codigo === undefined);
+  const sinMarcar = activosFiltrados.filter(m => {
+    const st = formState[m.ID];
+    if (!st) return true;
+    const tieneCodigo = st.codigo !== null && st.codigo !== undefined;
+    const tieneSusp = Boolean(st.suspension);
+    return !tieneCodigo && !tieneSusp;
+  });
+
   if (sinMarcar.length > 0) {
     alert(`Todavía hay ${sinMarcar.length} hermano(s) sin marcar asistencia (por ejemplo: ${sinMarcar[0].Nombres_Apellidos}).`);
     return;
@@ -1636,6 +1691,7 @@ async function guardarSoloAsistencia() {
     const sedeAsis = esPresente ? (st.sedeAsistencia || sedeBase) : sedeBase;
     const enVan = esPresente ? Boolean(st.enVan) : false;
     const obsPartes = [];
+    if (st.suspension) obsPartes.push(st.suspension);
     if (enVan) obsPartes.push("Van");
     if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(obraEnFecha)) {
       obsPartes.push(`Sede: ${sedeAsis}`);
@@ -1645,7 +1701,7 @@ async function guardarSoloAsistencia() {
       id_hermano: m.ID,
       nombre: m.Nombres_Apellidos,
       obra: obraEnFecha,
-      codigo: cod,
+      codigo: cod !== null && cod !== undefined ? cod : "",
       observacion: obsPartes.join(" • "),
       sede_asistencia: sedeAsis,
       en_van: enVan
