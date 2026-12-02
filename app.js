@@ -1387,11 +1387,13 @@ function renderListaAsistencia() {
     const bloqueado = bloqueadoMes || bloqueadoHermano;
     const est = normalizarEstado(m.Estado);
     const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
-    const badgeCurso = bloqueadoHermano || est === "En Clases"
-      ? `<span class="ml-2 text-[10px] font-extrabold ${bloqueadoHermano ? "bg-red-100 text-red-800 border-red-300" : "bg-amber-100 text-amber-800 border-amber-300"} border px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
-      : (esCandidatoCurso(m)
-        ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
-        : "");
+    const badgeCurso = bloqueadoHermano
+      ? (bloqueadoMes ? "" : `<span class="ml-2 text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-300 px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`)
+      : (est === "En Clases"
+        ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
+        : (esCandidatoCurso(m)
+          ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
+          : ""));
 
     const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || OBRAS[0];
     const st = formState[m.ID] || {
@@ -1414,6 +1416,8 @@ function renderListaAsistencia() {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-500 text-white">Justif.</span>`);
       } else if (st.codigo === 0) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white">Injust.</span>`);
+      } else if (bloqueadoHermano) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-300">En Curso</span>`);
       } else {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-400">Sin registro</span>`);
       }
