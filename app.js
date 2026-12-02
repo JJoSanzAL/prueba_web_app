@@ -210,6 +210,29 @@ function normalizarObraTexto(val) {
   return String(val || "").trim();
 }
 
+function obtenerObraEnFecha(hermano, fechaIso, registroAsisExistente) {
+  const fIso = claveFecha(fechaIso);
+  const idH = typeof hermano === "object" && hermano !== null
+    ? String(hermano.ID || hermano.ID_Hermano || "").trim()
+    : String(hermano || "").trim();
+
+  const reg = registroAsisExistente || (
+    idH && fIso
+      ? (DB.asistencia || []).find(a =>
+          String(a.ID_Hermano || "").trim() === idH &&
+          claveFecha(a.Fecha) === fIso
+        )
+      : null
+  );
+
+  if (reg && String(reg.Obra || "").trim() !== "") {
+    return normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+  }
+
+  const obraActual = typeof hermano === "object" && hermano !== null ? String(hermano.Obra || "").trim() : "";
+  return normalizarObraTexto(obraActual) || obraActual || OBRAS[0];
+}
+
 function obtenerViernesMasReciente(fechaBase) {
   const d = new Date(fechaBase.getFullYear(), fechaBase.getMonth(), fechaBase.getDate());
   const diff = (d.getDay() + 2) % 7;
@@ -1321,7 +1344,7 @@ function cargarFormularioFecha() {
       String(mp.Estado_Pago || "Pendiente").trim() === "Pendiente"
     );
 
-    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || OBRAS[0];
+    const sedeBase = obtenerObraEnFecha(m, fecha, found);
     const sedeGuardadaRaw = found ? String(found.Sede_Asistencia || "").trim() : "";
     const sedeGuardadaNorm = sedeGuardadaRaw ? (normalizarObraTexto(sedeGuardadaRaw) || sedeGuardadaRaw) : sedeBase;
     const vanGuardada = esPresenteGuardado && found
@@ -1376,13 +1399,19 @@ function renderListaAsistencia() {
   const fecha = claveFecha(document.getElementById("reg-fecha").value);
   const bloqueadoMes = esMesCerrado(fecha);
   const obraFiltro = document.getElementById("reg-obra").value;
+  const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
+
   const lista = DB.matriculados.filter(m => {
     if (estaInactivoEnFecha(m, fecha)) return false;
-    return obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro;
+    const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+    const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
+    return obraFiltro === "TODAS" || normalizarObraTexto(obraEnFecha) === obraFiltro;
   });
   const container = document.getElementById("lista-asistencia-body");
 
   container.innerHTML = lista.map(m => {
+    const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+    const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
     const bloqueadoHermano = estaBloqueadoEnFecha(m, fecha);
     const bloqueado = bloqueadoMes || bloqueadoHermano;
     const est = normalizarEstado(m.Estado);
@@ -1395,7 +1424,7 @@ function renderListaAsistencia() {
           ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
           : ""));
 
-    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || OBRAS[0];
+    const sedeBase = obraEnFecha;
     const st = formState[m.ID] || {
       codigo: null,
       sinPolo: false,
@@ -1471,7 +1500,7 @@ function renderListaAsistencia() {
         <div class="min-w-[200px]">
           <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
           <span class="text-sm font-semibold text-slate-800">${m.Nombres_Apellidos}</span>
-          <span class="ml-2 text-[11px] text-slate-500">(${m.Obra})</span>
+          <span class="ml-2 text-[11px] text-slate-500">(${obraEnFecha})</span>
           ${badgeCurso}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -1489,7 +1518,7 @@ function setCodigo(id, cod) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
     formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
@@ -1511,7 +1540,7 @@ function setSinPolo(id, checked) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
     formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
@@ -1526,7 +1555,7 @@ function setEnVan(id, checked) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
     formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
@@ -1541,7 +1570,7 @@ function setSedeAsistencia(id, sedeElegida) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
     formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
@@ -1556,9 +1585,15 @@ async function guardarSoloAsistencia() {
     return;
   }
   const obraFiltro = document.getElementById("reg-obra").value;
+  const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
 
   const activosFiltrados = DB.matriculados
-    .filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha) && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro));
+    .filter(m => {
+      if (estaBloqueadoEnFecha(m, fecha) || estaInactivoEnFecha(m, fecha)) return false;
+      const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+      const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
+      return obraFiltro === "TODAS" || normalizarObraTexto(obraEnFecha) === obraFiltro;
+    });
 
   const sinMarcar = activosFiltrados.filter(m => !formState[m.ID] || formState[m.ID].codigo === null || formState[m.ID].codigo === undefined);
   if (sinMarcar.length > 0) {
@@ -1571,22 +1606,24 @@ async function guardarSoloAsistencia() {
   btn.textContent = "Guardando...";
 
   const registros = activosFiltrados.map(m => {
+    const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+    const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
     const st = formState[m.ID] || {};
     const cod = st.codigo;
-    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || "";
+    const sedeBase = obraEnFecha;
     const esPresente = Number(cod) === 1;
     const sedeAsis = esPresente ? (st.sedeAsistencia || sedeBase) : sedeBase;
     const enVan = esPresente ? Boolean(st.enVan) : false;
     const obsPartes = [];
     if (enVan) obsPartes.push("Van");
-    if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(m.Obra)) {
+    if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(obraEnFecha)) {
       obsPartes.push(`Sede: ${sedeAsis}`);
     }
 
     return {
       id_hermano: m.ID,
       nombre: m.Nombres_Apellidos,
-      obra: m.Obra,
+      obra: obraEnFecha,
       codigo: cod,
       observacion: obsPartes.join(" • "),
       sede_asistencia: sedeAsis,
@@ -1596,13 +1633,17 @@ async function guardarSoloAsistencia() {
 
   const multas = activosFiltrados
     .filter(m => Boolean(formState[m.ID]?.sinPolo))
-    .map(m => ({
-      id_hermano: m.ID,
-      nombre: m.Nombres_Apellidos,
-      obra: m.Obra,
-      monto: 1,
-      observacion: "Sin polo el viernes"
-    }));
+    .map(m => {
+      const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+      const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
+      return {
+        id_hermano: m.ID,
+        nombre: m.Nombres_Apellidos,
+        obra: obraEnFecha,
+        monto: 1,
+        observacion: "Sin polo el viernes"
+      };
+    });
 
   const resp = await enviarAccion({ action: "saveAsistencia", fecha, obraFiltro, registros });
   if (!resp || resp.status !== "error") {
