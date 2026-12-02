@@ -245,8 +245,22 @@ function extraerTextoObservacion(regOrObs) {
       "Detalle", "detalle",
       "Comentario", "comentario"
     ];
-    return keys
+    const direct = keys
       .map(k => (regOrObs[k] !== undefined && regOrObs[k] !== null ? String(regOrObs[k]) : ""))
+      .filter(Boolean)
+      .join(" ");
+    if (direct.trim()) return direct;
+
+    const ignoredKeys = new Set([
+      "id", "id_hermano", "ID", "ID_Hermano",
+      "nombre", "nombres", "Nombres_Apellidos",
+      "obra", "Obra", "sede_asistencia", "Sede_Asistencia",
+      "fecha", "Fecha", "anio_mes", "Anio_Mes",
+      "codigo", "Codigo", "en_van", "En_Van"
+    ]);
+    return Object.entries(regOrObs)
+      .filter(([k, v]) => !ignoredKeys.has(k) && v !== undefined && v !== null && typeof v !== "object")
+      .map(([, v]) => String(v).trim())
       .filter(Boolean)
       .join(" ");
   }
@@ -1170,16 +1184,85 @@ function renderResumenSemanal(fechaElegida) {
 
   const visitas = obtenerVisitasPorObraYFecha(fechaTarget, "TODAS");
 
-  const countObra = (nombreObraCanon) =>
-    presentes.filter(r =>
-      normalizarObraTexto(r.Obra) === nombreObraCanon
-    ).length;
+  const matriculadosById = new Map();
+  (DB.matriculados || []).forEach(m => {
+    const idKey = String(m.ID || m.ID_Hermano || "").trim();
+    if (idKey) matriculadosById.set(idKey, m);
+  });
 
-  const lo = countObra("Los Olivos");
-  const lh = countObra("Los Heraldos");
-  const bel = countObra("Belaunde");
-  const na = countObra("Nuevo Amanecer");
-  const sjl = countObra("SJL");
+  const esRegistroEnVan = (reg) => {
+    if (!reg) return false;
+    const valVan = String(reg.En_Van ?? reg.en_van ?? "").trim().toUpperCase();
+    if (["SI", "SÍ", "TRUE", "1", "YES"].includes(valVan)) return true;
+    const obsTxt = extraerTextoObservacion(reg)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return /\bvan\b/.test(obsTxt);
+  };
+
+  const obtenerObraOrigenPresente = (reg) => {
+    const idH = String(reg.ID_Hermano || reg.ID || "").trim();
+    const mat = matriculadosById.get(idH);
+    const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
+    const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+    return origenMat || origenReg || "";
+  };
+
+  const obtenerSedeEfectivaPresente = (reg) => {
+    const sedeRaw = String(reg.Sede_Asistencia || reg.sede_asistencia || "").trim();
+    const sedeNorm = sedeRaw ? (normalizarObraTexto(sedeRaw) || sedeRaw) : "";
+    if (sedeNorm && OBRAS.includes(sedeNorm)) return sedeNorm;
+    const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+    if (origenReg && OBRAS.includes(origenReg)) return origenReg;
+    const idH = String(reg.ID_Hermano || reg.ID || "").trim();
+    const mat = matriculadosById.get(idH);
+    const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
+    return origenMat || sedeNorm || origenReg || OBRAS[0];
+  };
+
+  const totalEnVan = presentes.filter(esRegistroEnVan).length;
+
+  const detalleObras = OBRAS.map(obraCanon => {
+    const enSede = presentes.filter(r => obtenerSedeEfectivaPresente(r) === obraCanon);
+    const efectivos = enSede.length;
+
+    let propios = 0;
+    let deOtraObraSinVan = 0;
+    let enVanObra = 0;
+
+    enSede.forEach(r => {
+      const origen = obtenerObraOrigenPresente(r);
+      const usaVan = esRegistroEnVan(r);
+      if (origen === obraCanon) {
+        propios += 1;
+      } else if (usaVan) {
+        enVanObra += 1;
+      } else {
+        deOtraObraSinVan += 1;
+      }
+    });
+
+    const etiquetaObra = obraCanon === "Los Olivos" ? "LO (Central)" : obraCanon;
+    const partesParentesis = [`${propios} propios`];
+    if (deOtraObraSinVan > 0) {
+      partesParentesis.push(`+ ${deOtraObraSinVan} de otra obra`);
+    }
+    let lineaTxt = `- ${etiquetaObra}: ${efectivos} (${partesParentesis.join(" ")})`;
+    if (obraCanon !== "Los Olivos" && enVanObra > 0) {
+      lineaTxt += ` | Van: ${enVanObra}`;
+    }
+
+    return {
+      obraCanon,
+      etiquetaObra,
+      efectivos,
+      propios,
+      deOtraObraSinVan,
+      enVanObra,
+      lineaTxt
+    };
+  });
 
   const tratados = evangSem.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
   const evCentral = evangSem
@@ -1190,33 +1273,31 @@ function renderResumenSemanal(fechaElegida) {
     .reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
   const evTotal = evCentral + evCong;
 
+  const pad2 = (n) => String(n).padStart(2, "0");
+
   window.resumenCopiar = `
-ASISTENCIA CAMPAÑA GENERAL
+ASISTENCIA GENERAL
 
 Matriculados: ${matriculadosTotal}
 Presentes total: ${presentes.length}
-Faltas: ${faltasTotal} (justificadas ${just})
+Faltas: ${faltasTotal} (justificadas ${pad2(just)})
 
-LO: ${lo}
-LH: ${lh}
-Belaunde: ${bel}
-NA: ${na}
-SJL: ${sjl}
+ASISTENCIA EFECTIVA POR OBRA:
+${detalleObras.map(d => d.lineaTxt).join("\n")}
 
-Visitantes: ${visitas}
+Total en Van: ${totalEnVan}
+Visitantes: ${pad2(visitas)}
 Tratados entregados: ${tratados}
-Total evangelizados: ${evTotal}
 
-Evangelizados sede Central: ${evCentral}
-Evangelizados congregaciones: ${evCong}
+Total de evangelizados: ${evTotal}
+Evangelizados sede Central: ${pad2(evCentral)}
+Evangelizados congregaciones: ${pad2(evCong)}
 `.trim();
-
-  const pad2 = (n) => String(n).padStart(2, "0");
 
   body.innerHTML = `
     <div class="flex justify-between items-center border-b border-slate-200 pb-1">
       <p class="font-extrabold text-blue-950 uppercase">
-        Asistencia Campaña General:
+        Asistencia General:
       </p>
 
       <button
@@ -1231,21 +1312,32 @@ Evangelizados congregaciones: ${evCong}
     <div class="flex justify-between"><span>Matriculados</span><b>${pad2(matriculadosTotal)}</b></div>
     <div class="flex justify-between text-emerald-700 font-bold"><span>Presentes total</span><span>${pad2(presentes.length)}</span></div>
     <div class="flex justify-between text-red-700 font-bold"><span>Faltas</span><span>${pad2(faltasTotal)} (justificadas ${pad2(just)})</span></div>
-    <div class="border-t border-slate-200 pt-1.5 space-y-0.5">
-      <div class="flex justify-between"><span>L O</span><b>${pad2(lo)}</b></div>
-      <div class="flex justify-between"><span>L H</span><b>${pad2(lh)}</b></div>
-      <div class="flex justify-between"><span>Belaunde</span><b>${pad2(bel)}</b></div>
-      <div class="flex justify-between"><span>N A</span><b>${pad2(na)}</b></div>
-      <div class="flex justify-between"><span>S J L</span><b>${pad2(sjl)}</b></div>
+    <div class="border-t border-slate-200 pt-1.5 space-y-1">
+      <p class="text-[11px] font-extrabold text-slate-700 uppercase">Asistencia efectiva por obra:</p>
+      ${detalleObras.map(d => {
+        const subDetalle = [`${d.propios} propios`];
+        if (d.deOtraObraSinVan > 0) subDetalle.push(`+ ${d.deOtraObraSinVan} de otra obra`);
+        if (d.obraCanon !== "Los Olivos" && d.enVanObra > 0) subDetalle.push(`Van: ${d.enVanObra}`);
+        return `
+          <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
+            <div class="flex justify-between items-center">
+              <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
+              <b>${pad2(d.efectivos)}</b>
+            </div>
+            <p class="text-[10px] text-slate-500">${subDetalle.join(" • ")}</p>
+          </div>
+        `;
+      }).join("")}
     </div>
     <div class="border-t border-slate-200 pt-1.5 space-y-0.5">
+      <div class="flex justify-between text-indigo-800 font-bold"><span>Total en Van</span><span>${totalEnVan}</span></div>
       <div class="flex justify-between text-sky-700 font-semibold"><span>Visitantes</span><span>${pad2(visitas)}</span></div>
       <div class="flex justify-between font-bold text-orange-700"><span>Tratados entregados</span><span>${tratados}</span></div>
-      <div class="flex justify-between font-extrabold text-blue-950"><span>Total de evangelizados</span><span>${evTotal}</span></div>
     </div>
     <div class="border-t border-dashed border-slate-300 pt-1.5 space-y-0.5">
-      <div class="flex justify-between"><span>Evangelizados sede Central</span><b>${evCentral}</b></div>
-      <div class="flex justify-between"><span>Evangelizados congregaciones</span><b>${evCong}</b></div>
+      <div class="flex justify-between font-extrabold text-blue-950"><span>Total de evangelizados</span><span>${evTotal}</span></div>
+      <div class="flex justify-between"><span>Evangelizados sede Central</span><b>${pad2(evCentral)}</b></div>
+      <div class="flex justify-between"><span>Evangelizados congregaciones</span><b>${pad2(evCong)}</b></div>
     </div>
   `;
 }
