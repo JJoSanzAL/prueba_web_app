@@ -1685,7 +1685,8 @@ function renderDashboard() {
 
   const esModoMesTotalAdalpe = (fecha === "TODAS" && obra === "TODAS");
   const esModoMesObraEspecifica = (fecha === "TODAS" && obra !== "TODAS");
-  const resumenMesAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
+  const esModoViernesTotalAdalpe = (fecha !== "TODAS" && obra === "TODAS");
+  const resumenApoyoAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
 
   const divisorHermanos = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
   const promEvangPorPresente = divisorHermanos > 0 ? (totEvang / divisorHermanos).toFixed(1) : "0.0";
@@ -1694,8 +1695,16 @@ function renderDashboard() {
   const apoyoBadgeEl = document.getElementById("kpi-apoyo-detalle");
   if (apoyoBadgeEl) {
     if (esModoMesTotalAdalpe) {
-      if (resumenMesAdalpe.lineas.length > 0) {
-        apoyoBadgeEl.innerHTML = resumenMesAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
+      if (resumenApoyoAdalpe.lineas.length > 0) {
+        apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
+        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
+      } else {
+        apoyoBadgeEl.textContent = "";
+        apoyoBadgeEl.className = "hidden";
+      }
+    } else if (esModoViernesTotalAdalpe) {
+      if (resumenApoyoAdalpe.lineas.length > 0) {
+        apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
         apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
       } else {
         apoyoBadgeEl.textContent = "";
@@ -1728,7 +1737,7 @@ function renderDashboard() {
     }
   }
 
-  const hayVanEnKpi = (fecha !== "TODAS") && (desgloseKpi.enVan > 0);
+  const hayVanEnKpi = (fecha !== "TODAS") && (obra !== "TODAS") && (desgloseKpi.enVan > 0);
   renderizarEtiquetaVanMisionera("badge-van-evang", hayVanEnKpi, "blue");
   renderizarEtiquetaVanMisionera("badge-van-tratados", hayVanEnKpi, "orange");
 
