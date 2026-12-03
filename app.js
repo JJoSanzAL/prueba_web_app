@@ -992,7 +992,6 @@ function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 0.8;
 
-  // Carrocería compacta de van (ancho ~12px, alto ~6.5px)
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") {
     ctx.roundRect(-6, -3.5, 12, 5.5, 1.5);
@@ -1001,11 +1000,9 @@ function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
   }
   ctx.fill();
 
-  // Ventana frontal clara
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(1.5, -2.5, 3, 2);
 
-  // Dos ruedas pequeñas
   ctx.fillStyle = colorHex;
   ctx.beginPath();
   ctx.arc(-3.2, 2.5, 1.4, 0, Math.PI * 2);
@@ -1698,7 +1695,7 @@ function renderDashboard() {
     if (esModoMesTotalAdalpe || esModoViernesTotalAdalpe) {
       if (resumenApoyoAdalpe.lineas.length > 0) {
         apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
-        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
+        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1.5 rounded-lg leading-snug";
       } else {
         apoyoBadgeEl.textContent = "";
         apoyoBadgeEl.className = "hidden";
