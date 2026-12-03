@@ -216,7 +216,7 @@
         </div>
       </div>
 
-      <!-- 3 GRÁFICAS DE LÍNEAS ALINEADAS CON LAS 3 TARJETAS (TODO EL MES + VALORES EN PUNTOS + VAN EN TOOLTIP) -->
+      <!-- 3 GRÁFICAS DE LÍNEAS ALINEADAS CON LAS 3 TARJETAS -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 xl:col-span-12">
           <h3 class="text-sm font-bold text-slate-800 mb-0.5">Estadística de Líneas (Hermanos Presentes, Evangelizados y Tratados)</h3>
@@ -247,31 +247,35 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-5">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Evolución Semanal / Mensual de Asistencia (Barras)
-          </h3>
-          <div class="h-64">
+      <!-- FILA EJECUTIVA INFERIOR (4 + 4 + 4 PARA DAR MÁS PRESENCIA AL BULLET) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Evolución de Asistencia</h3>
+            <p class="text-[11px] text-slate-500">Composición por viernes y tasa efectiva (%)</p>
+          </div>
+          <div class="h-64 flex-1">
             <canvas id="chart-asistencia"></canvas>
           </div>
         </div>
 
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Evangelizados y Tratados por Periodo
-          </h3>
-          <div class="h-64">
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Evangelizados y Tratados</h3>
+            <p class="text-[11px] text-slate-500">Comparativo por periodo con doble escala</p>
+          </div>
+          <div class="h-64 flex-1">
             <canvas id="chart-evangelismo"></canvas>
           </div>
         </div>
 
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-3">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Asistencia Efectiva (Bullet)
-          </h3>
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Asistencia Efectiva (Bullet)</h3>
+            <p class="text-[11px] text-slate-500">Avance frente a habilitados y umbrales 60% / 80%</p>
+          </div>
 
-          <div class="relative h-64 flex items-center justify-center px-2">
+          <div class="relative h-64 flex-1 flex items-center justify-center">
             <canvas id="chart-dona"></canvas>
 
             <p
@@ -512,6 +516,6 @@
     </div>
   </aside>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
