@@ -992,7 +992,6 @@ function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 0.8;
 
-  // Carrocería compacta de van (ancho ~12px, alto ~6.5px)
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") {
     ctx.roundRect(-6, -3.5, 12, 5.5, 1.5);
@@ -1001,11 +1000,9 @@ function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
   }
   ctx.fill();
 
-  // Ventana frontal clara
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(1.5, -2.5, 3, 2);
 
-  // Dos ruedas pequeñas
   ctx.fillStyle = colorHex;
   ctx.beginPath();
   ctx.arc(-3.2, 2.5, 1.4, 0, Math.PI * 2);
@@ -1751,32 +1748,6 @@ function renderDashboard() {
     ? Math.round((totalHermanosEnCampo / totalConFaltasObraMes) * 100)
     : pct;
 
-  document.getElementById("kpi-presentes").textContent = presEfectivos;
-  if (esModoMesTotalAdalpe) {
-    document.getElementById("kpi-pct-asistencia").textContent = `Total en el mes ${totalHermanosEnCampo} | ${pctEnFuncionTotalMes}%`;
-  } else if (esModoMesObraEspecifica) {
-    document.getElementById("kpi-pct-asistencia").textContent = `Total en el mes ${totalHermanosEnCampo} | ${pctObraMesConApoyo}%`;
-  } else {
-    document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
-  }
-
-  document.getElementById("kpi-evangelizados").textContent = totEvang;
-  document.getElementById("kpi-tratados").textContent = totTrat;
-  document.getElementById("kpi-just").textContent = just;
-  document.getElementById("kpi-injust").textContent = inj;
-  document.getElementById("kpi-visitas").textContent = vis;
-  document.getElementById("kpi-activos").textContent = activos;
-
-  const elPromEvPres = document.getElementById("kpi-prom-evang-presente");
-  const elPromTrEv = document.getElementById("kpi-prom-tratados-evang");
-  if (elPromEvPres) elPromEvPres.textContent = promEvangPorPresente;
-  if (elPromTrEv) elPromTrEv.textContent = promTratadosPorHermano;
-
-  const elCursoPer = document.getElementById("kpi-en-curso-periodo");
-  const elPromSem = document.getElementById("kpi-prom-semanas-curso");
-  if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
-  if (elPromSem) elPromSem.textContent = cursoMetrics.promSemanas;
-
   const asisPeriodo = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
@@ -1876,6 +1847,73 @@ function renderDashboard() {
     return base > 0 ? Math.round((pVal / base) * 100) : 0;
   });
 
+  const aplicaDiagramaFraccionT1 =
+    (fecha === "TODAS" && obra === "TODAS") ||
+    (fecha !== "TODAS" && obra === "TODAS") ||
+    (fecha === "TODAS" && obra !== "TODAS");
+
+  const numeradorT1 = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
+
+  const sumaHabilitadosPeriodo = serieHabilitados.reduce((acc, v) => acc + (Number(v) || 0), 0);
+  const habSemanaActual = (idxObjetivo >= 0 && serieHabilitados[idxObjetivo] !== undefined)
+    ? (Number(serieHabilitados[idxObjetivo]) || 0)
+    : activos;
+
+  const denominadorBase = (fecha !== "TODAS")
+    ? (habSemanaActual || activos || numeradorT1)
+    : (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : (activos || numeradorT1));
+
+  const denominadorT1 = Math.max(numeradorT1, denominadorBase);
+  const pctDiagramaT1 = denominadorT1 > 0
+    ? Math.round((numeradorT1 / denominadorT1) * 100)
+    : pct;
+
+  const cajaFraccionT1 = document.getElementById("kpi-resumen-fraccion-t1");
+  const numT1El = document.getElementById("kpi-t1-num");
+  const denT1El = document.getElementById("kpi-t1-den");
+  const pctDiagT1El = document.getElementById("kpi-t1-pct-diagrama");
+
+  if (cajaFraccionT1 && numT1El && denT1El && pctDiagT1El) {
+    if (aplicaDiagramaFraccionT1) {
+      numT1El.textContent = numeradorT1;
+      denT1El.textContent = denominadorT1;
+      pctDiagT1El.textContent = `${pctDiagramaT1}%`;
+      cajaFraccionT1.classList.remove("hidden");
+      cajaFraccionT1.classList.add("flex");
+    } else {
+      cajaFraccionT1.classList.add("hidden");
+      cajaFraccionT1.classList.remove("flex");
+    }
+  }
+
+  document.getElementById("kpi-presentes").textContent = presEfectivos;
+  if (aplicaDiagramaFraccionT1) {
+    document.getElementById("kpi-pct-asistencia").textContent = `${pctDiagramaT1}%`;
+  } else if (esModoMesTotalAdalpe) {
+    document.getElementById("kpi-pct-asistencia").textContent = `Total en el mes ${totalHermanosEnCampo} | ${pctEnFuncionTotalMes}%`;
+  } else if (esModoMesObraEspecifica) {
+    document.getElementById("kpi-pct-asistencia").textContent = `Total en el mes ${totalHermanosEnCampo} | ${pctObraMesConApoyo}%`;
+  } else {
+    document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
+  }
+
+  document.getElementById("kpi-evangelizados").textContent = totEvang;
+  document.getElementById("kpi-tratados").textContent = totTrat;
+  document.getElementById("kpi-just").textContent = just;
+  document.getElementById("kpi-injust").textContent = inj;
+  document.getElementById("kpi-visitas").textContent = vis;
+  document.getElementById("kpi-activos").textContent = activos;
+
+  const elPromEvPres = document.getElementById("kpi-prom-evang-presente");
+  const elPromTrEv = document.getElementById("kpi-prom-tratados-evang");
+  if (elPromEvPres) elPromEvPres.textContent = promEvangPorPresente;
+  if (elPromTrEv) elPromTrEv.textContent = promTratadosPorHermano;
+
+  const elCursoPer = document.getElementById("kpi-en-curso-periodo");
+  const elPromSem = document.getElementById("kpi-prom-semanas-curso");
+  if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
+  if (elPromSem) elPromSem.textContent = cursoMetrics.promSemanas;
+
   const idxGrafica = idxObjetivo >= 0 ? idxObjetivo : (claves.length - 1);
   actualizarTextoLineaEstado("linea-estado-hermanos", seriePres, "presentes", idxGrafica, serieTieneVan);
   actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica, serieTieneVan);
@@ -1885,7 +1923,7 @@ function renderDashboard() {
   chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan);
   chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieTieneVan);
 
-const serieBulletPresentes = obra === "TODAS"
+  const serieBulletPresentes = obra === "TODAS"
     ? desglosesPorClave.map(d => d.totalEnCampo)
     : seriePres;
 
