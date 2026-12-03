@@ -917,6 +917,59 @@ function desglosarPresenciaEnRegistros(regs, obraFiltro, matMap) {
   return { propios, enVan, otraCongregacion, apoyoTotal, totalEnCampo };
 }
 
+function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
+  const salidasVanMap = new Map();
+  const congPorFechaSede = new Map();
+  let totalCongregacionSinFechaSede = 0;
+
+  asisActivos.forEach(r => {
+    if (!r || parsearCodigoAsistencia(r) !== 1) return;
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    const usaVan = esRegistroPresenteEnVan(r);
+    const fIso = claveFecha(r.Fecha) || "sin-fecha";
+    const keyFS = `${fIso}__${sedeEf || origen || "Sede"}`;
+
+    if (usaVan) {
+      const actual = salidasVanMap.get(keyFS) || {
+        fecha: fIso,
+        obra: sedeEf || origen || "Sede",
+        cant: 0
+      };
+      actual.cant += 1;
+      salidasVanMap.set(keyFS, actual);
+    } else if (origen && sedeEf && origen !== sedeEf) {
+      congPorFechaSede.set(keyFS, (congPorFechaSede.get(keyFS) || 0) + 1);
+    }
+  });
+
+  const salidasOrdenadas = Array.from(salidasVanMap.values()).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const clavesUsadas = new Set();
+  const lineas = [];
+
+  salidasOrdenadas.forEach(s => {
+    const keyFS = `${s.fecha}__${s.obra}`;
+    clavesUsadas.add(keyFS);
+    const apoyoCong = congPorFechaSede.get(keyFS) || 0;
+    const parteCong = apoyoCong > 0 ? ` | + ${apoyoCong} congregación` : "";
+    lineas.push(`+ ${s.cant} Van: ${s.obra}${parteCong}`);
+  });
+
+  congPorFechaSede.forEach((cantCong, keyFS) => {
+    if (!clavesUsadas.has(keyFS) && cantCong > 0) {
+      totalCongregacionSinFechaSede += cantCong;
+    }
+  });
+
+  if (totalCongregacionSinFechaSede > 0) {
+    lineas.push(`+ ${totalCongregacionSinFechaSede} congregación`);
+  }
+
+  return {
+    lineas
+  };
+}
+
 function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -926,9 +979,9 @@ function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") 
     return;
   }
   const cls = varianteColor === "orange"
-    ? "text-[10px] font-extrabold tracking-wide uppercase px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 border border-orange-300 whitespace-nowrap"
-    : "text-[10px] font-extrabold tracking-wide uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-300 whitespace-nowrap";
-  el.textContent = "🚐 VAN MISIONERA";
+    ? "text-xs sm:text-sm font-extrabold text-orange-700 whitespace-nowrap"
+    : "text-xs sm:text-sm font-extrabold text-blue-700 whitespace-nowrap";
+  el.textContent = "Van Misionera";
   el.className = cls;
 }
 
@@ -1520,7 +1573,6 @@ function renderDashboard() {
 
   const asisKpiActivos = asisKpi.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
-  // Presentes efectivos (matriculados propios) vs apoyo (Van / otra congregación)
   const desgloseKpi = desglosarPresenciaEnRegistros(asisKpiActivos, obra, matMap);
   const presEfectivos = desgloseKpi.propios;
   const totalHermanosEnCampo = desgloseKpi.totalEnCampo;
@@ -1547,34 +1599,50 @@ function renderDashboard() {
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
-  // Denominador del promedio: total de hermanos que estuvieron en el evangelismo (efectivos + apoyo de Van / congregación)
+  const esModoMesTotalAdalpe = (fecha === "TODAS" && obra === "TODAS");
+  const resumenMesAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
+
   const divisorHermanos = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
   const promEvangPorPresente = divisorHermanos > 0 ? (totEvang / divisorHermanos).toFixed(1) : "0.0";
   const promTratadosPorHermano = divisorHermanos > 0 ? (totTrat / divisorHermanos).toFixed(1) : "0.0";
 
-  // Etiquetas de refuerzo en tarjeta ASISTENCIA EFECTIVA: solo cuando hay Van o congregación
-  const partesApoyoTarjeta = [];
-  if (desgloseKpi.enVan > 0) partesApoyoTarjeta.push(`+ ${desgloseKpi.enVan} van`);
-  if (desgloseKpi.otraCongregacion > 0) partesApoyoTarjeta.push(`+ ${desgloseKpi.otraCongregacion} congregación`);
-
   const apoyoBadgeEl = document.getElementById("kpi-apoyo-detalle");
   if (apoyoBadgeEl) {
-    if (partesApoyoTarjeta.length > 0) {
-      apoyoBadgeEl.textContent = partesApoyoTarjeta.join(" ");
-      apoyoBadgeEl.className = "text-xs sm:text-sm font-extrabold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md whitespace-nowrap";
+    if (esModoMesTotalAdalpe) {
+      if (resumenMesAdalpe.lineas.length > 0) {
+        apoyoBadgeEl.innerHTML = resumenMesAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
+        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
+      } else {
+        apoyoBadgeEl.textContent = "";
+        apoyoBadgeEl.className = "hidden";
+      }
     } else {
-      apoyoBadgeEl.textContent = "";
-      apoyoBadgeEl.className = "hidden";
+      const partesApoyoTarjeta = [];
+      if (desgloseKpi.enVan > 0) partesApoyoTarjeta.push(`+ ${desgloseKpi.enVan} Van Misionera`);
+      if (desgloseKpi.otraCongregacion > 0) partesApoyoTarjeta.push(`${desgloseKpi.otraCongregacion} apoyo congregación`);
+
+      if (partesApoyoTarjeta.length > 0) {
+        apoyoBadgeEl.textContent = partesApoyoTarjeta.join(" | ");
+        apoyoBadgeEl.className = "text-xs sm:text-sm font-extrabold text-teal-800 whitespace-nowrap";
+      } else {
+        apoyoBadgeEl.textContent = "";
+        apoyoBadgeEl.className = "hidden";
+      }
     }
   }
 
-  // Etiquetas VAN MISIONERA en Evangelizados y Tratados cuando la Van estuvo en ese filtro
-  const hayVanEnKpi = desgloseKpi.enVan > 0;
+  const hayVanEnKpi = !esModoMesTotalAdalpe && (desgloseKpi.enVan > 0);
   renderizarEtiquetaVanMisionera("badge-van-evang", hayVanEnKpi, "blue");
   renderizarEtiquetaVanMisionera("badge-van-tratados", hayVanEnKpi, "orange");
 
+  const pctEnFuncionTotalMes = totalHermanosEnCampo > 0
+    ? Math.round((presEfectivos / totalHermanosEnCampo) * 100)
+    : pct;
+
   document.getElementById("kpi-presentes").textContent = presEfectivos;
-  document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
+  document.getElementById("kpi-pct-asistencia").textContent = esModoMesTotalAdalpe
+    ? `Total en el mes ${totalHermanosEnCampo} | ${pctEnFuncionTotalMes}%`
+    : `${pct}%`;
   document.getElementById("kpi-evangelizados").textContent = totEvang;
   document.getElementById("kpi-tratados").textContent = totTrat;
   document.getElementById("kpi-just").textContent = just;
