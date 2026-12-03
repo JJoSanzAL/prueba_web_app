@@ -2,249 +2,144 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ADALPE — Control de Evangelismo y Asistencia</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Campaña Evangelizadora — Arca Misionera</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+  <link rel="stylesheet" href="styles.css?v=5" />
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
-    }
-    .tab-active {
-      background-color: #064e3b;
-      color: #ffffff;
-      font-weight: 700;
-    }
-    .chart-box {
-      position: relative;
-      height: 290px;
-      width: 100%;
-    }
-    .chart-box-sm {
-      position: relative;
-      height: 225px;
-      width: 100%;
-    }
-    body.presentation-mode {
-      background-color: #f8fafc;
-    }
-    body.presentation-mode #main-header,
-    body.presentation-mode #main-nav,
-    body.presentation-mode #floating-dock {
-      display: none !important;
-    }
-    body.presentation-mode #btn-exit-pres {
-      display: inline-flex !important;
-    }
-    #floating-dock {
-      position: fixed;
-      right: 16px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 45;
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .dock-btn {
-      writing-mode: vertical-rl;
-      text-orientation: mixed;
-      transform: rotate(180deg);
-      padding: 12px 8px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      transition: transform 0.15s ease, opacity 0.15s ease;
-      cursor: pointer;
-    }
-    .dock-btn:hover {
-      transform: rotate(180deg) translateX(2px);
-    }
-    .floating-panel {
-      position: fixed;
-      right: 64px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 340px;
-      max-width: calc(100vw - 82px);
-      max-height: 82vh;
-      overflow-y: auto;
-      z-index: 50;
-      border-radius: 16px;
-      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.32);
-    }
-    @media (max-width: 640px) {
-      #floating-dock {
-        right: 8px;
-        gap: 8px;
-      }
-      .dock-btn {
-        padding: 10px 6px;
-        font-size: 10px;
-      }
-      .floating-panel {
-        right: 48px;
-        width: calc(100vw - 60px);
-        max-width: calc(100vw - 60px);
-      }
-    }
-  </style>
+  .flatpickr-calendar .flatpickr-day {
+    color: #1e293b;
+    font-weight: 600;
+  }
+  .flatpickr-calendar .flatpickr-day.flatpickr-disabled,
+  .flatpickr-calendar .flatpickr-day.flatpickr-disabled:hover {
+    color: #475569;
+    opacity: 0.72;
+  }
+  .flatpickr-calendar .flatpickr-day.prevMonthDay,
+  .flatpickr-calendar .flatpickr-day.nextMonthDay {
+    color: #64748b;
+    opacity: 0.55;
+  }
+</style>
 </head>
-<body class="min-h-screen">
+<body class="text-slate-800">
 
-  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/90 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-7 space-y-5">
-      <div class="text-center space-y-1">
-        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 font-black text-xl mb-1">A</div>
-        <h1 class="text-2xl font-extrabold text-emerald-950">ADALPE</h1>
-        <p class="text-sm text-slate-500">Ingresa tu clave de acceso para continuar</p>
+  <div id="login-screen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
+      <div class="text-center">
+        <span class="inline-block px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full mb-2">ARCA MISIONERA • CONTROL EVANGELÍSTICO</span>
+        <h1 class="text-2xl font-bold text-slate-900">Acceso al Sistema</h1>
+        <p class="text-sm text-slate-500 mt-1">Ingresa tu clave de acceso para continuar</p>
       </div>
-
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Clave de Acceso</label>
-          <input id="input-pin" type="password" placeholder="••••••"
-            onkeydown="if(event.key==='Enter') conectarSistema()"
-            class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
-        </div>
-        <p id="login-error" class="text-xs text-red-600 font-semibold hidden"></p>
-        <button id="btn-ingresar" type="button" onclick="conectarSistema()"
-          class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-2.5 rounded-lg transition shadow">
-          Ingresar
-        </button>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Clave de Acceso</label>
+        <input
+          id="input-pin"
+          type="password"
+          inputmode="text"
+          autocapitalize="off"
+          autocomplete="current-password"
+          placeholder="Ingresa la clave"
+          onkeydown="if(event.key==='Enter') conectarSistema()"
+          class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-base text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-600"
+        />
       </div>
+      <button id="btn-ingresar" type="button" onclick="conectarSistema()" class="w-full bg-emerald-800 hover:bg-emerald-700 active:bg-emerald-900 text-white font-semibold py-3 rounded-lg transition shadow">
+        Ingresar
+      </button>
+      <p id="login-error" class="text-xs text-red-600 text-center hidden"></p>
     </div>
   </div>
 
-  <header id="main-header" class="bg-emerald-950 text-white shadow-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">ADALPE — Control de Evangelismo y Asistencia</h1>
-        <p class="text-xs text-emerald-200">Los Olivos · Nuevo Amanecer · Los Heraldos · SJL · Belaunde</p>
+  <button
+    id="btn-exit-pres"
+    type="button"
+    onclick="togglePresentacion()"
+    style="display: none; position: fixed; top: 1rem; right: 1rem; z-index: 9999;"
+    class="bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-full shadow-xl border border-white/30">
+    ✕ Salir de Presentación
+  </button>
+
+  <header
+    id="main-header"
+    class="app-header text-white px-4 sm:px-6 py-3.5 shadow-md"
+    style="background: linear-gradient(135deg, #0b3b1e 0%, #072613 100%); color: #ffffff;">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col items-center gap-1 shrink-0">
+        <img
+          id="church-logo"
+          src="assets/logo-arca-misionera.png"
+          alt="Logo Iglesia Evangélica Arca Misionera"
+          class="h-12 sm:h-14 w-auto max-w-[180px] object-contain"
+        />
+        <span class="text-base sm:text-lg font-extrabold tracking-tight text-white text-center">
+          Campaña Evangelizadora
+        </span>
       </div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="togglePresentacion()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-lg transition shadow">
-          Modo Presentación
+
+      <p class="block text-[11px] sm:text-xs xl:text-sm italic text-emerald-50 max-w-md text-center leading-snug">
+        “Porque el Hijo del Hombre vino a buscar y a salvar lo que se había perdido.” <span class="not-italic font-semibold text-white">Lucas 19:10</span>
+      </p>
+
+      <div class="flex flex-col gap-1.5 shrink-0 ml-auto">
+        <button
+          type="button"
+          onclick="cargarDatos()"
+          style="background-color: rgba(255,255,255,0.18); color: #ffffff;"
+          class="hover:opacity-90 border border-white/35 text-xs px-3.5 py-2 rounded-lg font-semibold transition shadow-sm">
+          Actualizar Datos
         </button>
-        <button type="button" onclick="cargarDatos()" class="bg-emerald-800 hover:bg-emerald-700 text-xs font-semibold px-3.5 py-2 rounded-lg border border-emerald-700 transition">
-          Actualizar datos
+        <button
+          type="button"
+          onclick="togglePresentacion()"
+          style="background-color: rgba(255,255,255,0.18); color: #ffffff;"
+          class="hover:opacity-90 border border-white/35 text-xs px-3.5 py-2 rounded-lg font-bold transition shadow">
+          Modo Presentación
         </button>
       </div>
     </div>
   </header>
 
-  <nav id="main-nav" class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-2 overflow-x-auto py-2.5">
-      <button id="tab-dashboard" type="button" onclick="cambiarTab('dashboard')" class="tab-active px-4 py-2 rounded-lg text-sm whitespace-nowrap transition">
-        Dashboard
-      </button>
-      <button id="tab-asistencia" type="button" onclick="cambiarTab('asistencia')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
-        Registrar Viernes
-      </button>
-      <button id="tab-cuotas" type="button" onclick="cambiarTab('cuotas')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
-        Cuotas (S/ 2)
-      </button>
-      <button id="tab-matriculados" type="button" onclick="cambiarTab('matriculados')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
-        Matriculados y Faltas
-      </button>
-      <button id="tab-candidatos" type="button" onclick="cambiarTab('candidatos')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition flex items-center gap-1.5">
-        <span>Candidatos a Curso</span>
+  <nav id="main-nav" class="app-nav bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-5 overflow-x-auto text-sm">
+      <button type="button" onclick="cambiarTab('dashboard')" id="tab-dashboard" class="py-3.5 tab-active whitespace-nowrap">1. Dashboard y Gráficos</button>
+      <button type="button" onclick="cambiarTab('asistencia')" id="tab-asistencia" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">2. Tomar Asistencia (Viernes)</button>
+      <button type="button" onclick="cambiarTab('cuotas')" id="tab-cuotas" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">3. Cuotas (S/ 2.00)</button>
+      <button type="button" onclick="cambiarTab('matriculados')" id="tab-matriculados" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">4. Matriculados</button>
+      <button type="button" onclick="cambiarTab('candidatos')" id="tab-candidatos" class="py-3.5 text-slate-600 hover:text-amber-700 whitespace-nowrap flex items-center gap-1.5">
+        <span>5. Candidatos</span>
         <span id="badge-count-candidatos" class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
       </button>
     </div>
   </nav>
 
-  <div id="floating-dock" aria-label="Accesos rápidos">
-    <button type="button" onclick="togglePanelFlotante('resumen')" class="dock-btn bg-blue-700 hover:bg-blue-800 text-white">
-      Resumen
-    </button>
-    <button type="button" onclick="togglePanelFlotante('curso')" class="dock-btn bg-red-700 hover:bg-red-800 text-white">
-      Curso
-    </button>
-    <button type="button" onclick="togglePanelFlotante('multas')" class="dock-btn bg-amber-600 hover:bg-amber-700 text-white">
-      Multas
-    </button>
-  </div>
-
-  <aside id="panel-resumen" class="floating-panel hidden bg-blue-50 border-2 border-blue-700 p-4">
-    <div class="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-blue-200">
-      <div class="flex items-center gap-2">
-        <h2 class="text-sm font-extrabold text-blue-950">Resumen Semanal</h2>
-        <span id="badge-fecha-resumen" class="text-[11px] font-bold bg-blue-700 text-white px-2 py-0.5 rounded-full">—</span>
-      </div>
-      <button type="button" onclick="cerrarPanelFlotante('resumen')" class="text-xs font-extrabold bg-blue-900 hover:bg-blue-950 text-white px-2.5 py-1 rounded-lg transition">
-        ▸ Ocultar
-      </button>
-    </div>
-    <div class="mb-3">
-      <label for="resumen-semana-select" class="block text-[10px] font-bold uppercase text-blue-900 mb-1">Buscar / Elegir fecha</label>
-      <select id="resumen-semana-select" onchange="renderResumenSemanal(this.value)" class="w-full border border-blue-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white text-slate-800">
-      </select>
-    </div>
-    <div id="widget-resumen-body" class="space-y-2 text-xs text-slate-700">
-      <p class="text-slate-500">Cargando resumen...</p>
-    </div>
-  </aside>
-
-  <aside id="panel-curso" class="floating-panel hidden bg-red-50 border-2 border-red-600 p-4">
-    <div class="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-red-200">
-      <div class="flex items-center gap-2">
-        <h2 class="text-sm font-extrabold text-red-900">En Curso</h2>
-        <span id="badge-count-clases" class="text-xs font-extrabold bg-red-600 text-white px-2 py-0.5 rounded-full">0</span>
-      </div>
-      <button type="button" onclick="cerrarPanelFlotante('curso')" class="text-xs font-extrabold bg-red-800 hover:bg-red-900 text-white px-2.5 py-1 rounded-lg transition">
-        ▸ Ocultar
-      </button>
-    </div>
-    <div id="widget-clases-body" class="space-y-2 text-xs">
-      <p class="text-slate-500">Sin datos cargados.</p>
-    </div>
-  </aside>
-
-  <aside id="panel-multas" class="floating-panel hidden bg-amber-50 border-2 border-amber-600 p-4">
-    <div class="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-amber-200">
-      <div class="flex items-center gap-2">
-        <h2 class="text-sm font-extrabold text-amber-950">Multas Polo (S/ 1)</h2>
-        <span id="badge-count-multas" class="text-xs font-extrabold bg-amber-600 text-white px-2 py-0.5 rounded-full">0</span>
-      </div>
-      <button type="button" onclick="cerrarPanelFlotante('multas')" class="text-xs font-extrabold bg-amber-800 hover:bg-amber-900 text-white px-2.5 py-1 rounded-lg transition">
-        ▸ Ocultar
-      </button>
-    </div>
-    <div id="widget-multas-body" class="space-y-2 text-xs">
-      <p class="text-slate-500">Sin multas registradas.</p>
-    </div>
-  </aside>
-
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-
-    <section id="view-dashboard" class="space-y-6">
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-end justify-between gap-4">
-        <div class="flex flex-wrap items-end gap-4">
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Periodo (Mes)</label>
-            <select id="filtro-mes" onchange="actualizarFiltroFechas(); renderDashboard();" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white">
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+    <section id="view-dashboard" class="space-y-4">
+      <div class="bg-white px-4 py-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+          <div class="w-full sm:w-auto">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase">Periodo (Mes)</label>
+            <select id="filtro-mes" onchange="actualizarFiltroFechas(); renderDashboard();" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50">
               <option value="TODOS">Todo el Año 2026</option>
             </select>
           </div>
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Viernes Específico</label>
-            <select id="filtro-fecha" onchange="renderDashboard();" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white">
+          <div class="w-full sm:w-auto">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase">Viernes Específico</label>
+            <select id="filtro-fecha" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50">
               <option value="TODAS">Todas las semanas del periodo</option>
             </select>
           </div>
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Obra</label>
-            <select id="filtro-obra" onchange="renderDashboard();" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white">
+          <div class="w-full sm:w-auto">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase">Obra</label>
+            <select id="filtro-obra" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50">
               <option value="TODAS">Total ADALPE (Todas)</option>
               <option value="Los Olivos">Los Olivos</option>
               <option value="Nuevo Amanecer">Nuevo Amanecer</option>
@@ -254,316 +149,386 @@
             </select>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="text-xs bg-emerald-50 text-emerald-900 border border-emerald-200 px-3 py-1.5 rounded-lg font-semibold">
-            Comparativo semanal y mensual activo
-          </span>
-          <button id="btn-exit-pres" type="button" onclick="togglePresentacion()" style="display:none;" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition shadow">
-            Salir de presentación
-          </button>
+        <div id="badge-comparativo" class="text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200">
+          Comparativo semanal y mensual activo
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-6 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-emerald-600 flex flex-col justify-between gap-3">
-          <div class="flex items-start justify-between gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Asistencia Efectiva (Presentes)</span>
-          </div>
+<!-- 3 TARJETAS SUPERIORES CON MAYOR ANCHO EN LA 1RA TARJETA -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+  <!-- 1. Asistencia Efectiva -->
+<div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-emerald-600 flex flex-col justify-between gap-3">
+  <div class="flex items-start justify-between gap-2">
+    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Asistencia Efectiva (Presentes)</span>
+  </div>
 
-          <div class="flex items-center justify-between gap-3 my-0.5">
-            <div class="shrink-0">
-              <div class="flex items-center gap-1.5">
-                <span id="kpi-presentes" class="text-3xl sm:text-4xl font-black text-slate-900 leading-none">0</span>
-                <span id="flecha-asistencia" class="text-2xl leading-none font-black select-none text-slate-400"></span>
+  <div class="flex items-center justify-between gap-3 my-0.5">
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span id="kpi-presentes" class="text-3xl sm:text-4xl font-black text-slate-900 leading-none">0</span>
+          <span id="flecha-asistencia" class="text-2xl leading-none font-black select-none text-slate-400"></span>
+        </div>
+        <div class="text-xs font-semibold text-slate-600 mt-1">Hermanos</div>
+      </div>
+    </div>
+
+    <div id="kpi-apoyo-detalle" class="hidden"></div>
+
+    <div id="kpi-fraccion-mes" class="hidden items-center gap-2 shrink-0 pl-2 border-l border-dashed border-slate-300">
+      <div class="inline-flex flex-col items-center text-xs sm:text-sm font-extrabold text-emerald-900 leading-tight">
+        <span id="kpi-fraccion-num" class="px-1.5 border-b border-emerald-800">0</span>
+        <span id="kpi-fraccion-den" class="px-1.5 pt-0.5">0</span>
+      </div>
+      <span id="kpi-pct-asistencia" class="text-lg sm:text-xl font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg whitespace-nowrap">0%</span>
+    </div>
+  </div>
+
+  <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+    <div class="flex items-center gap-2.5 text-xs font-bold flex-wrap">
+      <span class="text-amber-600">Just: <span id="kpi-just">0</span></span>
+      <span class="text-red-600">Injust: <span id="kpi-injust">0</span></span>
+      <span class="text-sky-700">Visitas: <span id="kpi-visitas">0</span></span>
+    </div>
+    <span id="kpi-pct-asistencia-simple" class="text-xs font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">0%</span>
+  </div>
+</div>
+
+  <!-- 2. Personas Evangelizadas -->
+  <div class="lg:col-span-3 bg-white p-3.5 rounded-xl shadow-sm border-l-4 border-blue-600 flex flex-col justify-between">
+    <p class="text-xs font-bold text-slate-500 uppercase">Personas Evangelizadas</p>
+
+    <div class="flex items-center gap-2 my-1.5 flex-wrap">
+      <h2 id="kpi-evangelizados" class="text-3xl font-extrabold text-slate-900">0</h2>
+      <span id="flecha-evang" class="text-2xl leading-none font-black select-none text-slate-400"></span>
+      <span id="badge-van-evang" class="hidden"></span>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-slate-100 text-xs font-bold text-blue-900">
+      <span class="text-slate-500 font-semibold">Prom. / presente</span>
+      <span id="kpi-prom-evang-presente" class="bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded">0.0</span>
+    </div>
+    <span id="kpi-var-evang" class="hidden"></span>
+  </div>
+
+  <!-- 3. Tratados Entregados -->
+  <div class="lg:col-span-3 bg-white p-3.5 rounded-xl shadow-sm border-l-4 border-orange-500 flex flex-col justify-between">
+    <p class="text-xs font-bold text-slate-500 uppercase">Tratados Entregados</p>
+
+    <div class="flex items-center gap-2 my-1.5 flex-wrap">
+      <h2 id="kpi-tratados" class="text-3xl font-extrabold text-slate-900">0</h2>
+      <span id="flecha-tratados" class="text-2xl leading-none font-black select-none text-slate-400"></span>
+      <span id="badge-van-tratados" class="hidden"></span>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-slate-100 text-xs font-bold text-orange-900">
+      <span class="text-slate-500 font-semibold">Tratados / evangelizado</span>
+      <span id="kpi-prom-tratados-evang" class="bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded">0.0</span>
+    </div>
+    <span id="kpi-var-tratados" class="hidden"></span>
+  </div>
+</div>
+
+      <!-- 3 GRÁFICAS DE LÍNEAS ALINEADAS CON LAS 3 TARJETAS -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 xl:col-span-12">
+          <h3 class="text-sm font-bold text-slate-800 mb-0.5">Estadística de Líneas (Hermanos Presentes, Evangelizados y Tratados)</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Muestra la evolución de todo el periodo en cada fecha/mes, el valor sobre cada punto y el apoyo en Van en el detalle.</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/30">
+              <p class="text-xs font-bold text-emerald-800">Hermanos Presentes</p>
+              <p id="linea-estado-hermanos" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
+              <div class="h-52">
+                <canvas id="chart-var-hermanos"></canvas>
               </div>
-              <div class="text-xs font-semibold text-slate-600 mt-1">Hermanos</div>
             </div>
-
-            <div id="kpi-apoyo-detalle" class="hidden"></div>
-
-            <div id="kpi-fraccion-mes" class="hidden items-center gap-2 shrink-0 pl-2 border-l border-dashed border-slate-300">
-              <div class="inline-flex flex-col items-center text-xs sm:text-sm font-extrabold text-emerald-900 leading-tight">
-                <span id="kpi-fraccion-num" class="px-1.5 border-b border-emerald-800">0</span>
-                <span id="kpi-fraccion-den" class="px-1.5 pt-0.5">0</span>
+            <div class="p-3 rounded-lg border border-blue-200 bg-blue-50/30">
+              <p class="text-xs font-bold text-blue-800">Evangelizados</p>
+              <p id="linea-estado-evang" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
+              <div class="h-52">
+                <canvas id="chart-var-evang"></canvas>
               </div>
-              <span id="kpi-pct-asistencia" class="text-lg sm:text-xl font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg whitespace-nowrap">0%</span>
             </div>
-          </div>
-
-          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2.5 text-xs font-bold flex-wrap">
-              <span class="text-amber-600">Just: <span id="kpi-just">0</span></span>
-              <span class="text-red-600">Injust: <span id="kpi-injust">0</span></span>
-              <span class="text-sky-700">Visitas: <span id="kpi-visitas">0</span></span>
+            <div class="p-3 rounded-lg border border-orange-200 bg-orange-50/30">
+              <p class="text-xs font-bold text-orange-800">Tratados Entregados</p>
+              <p id="linea-estado-tratados" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
+              <div class="h-52">
+                <canvas id="chart-var-tratados"></canvas>
+              </div>
             </div>
-            <span id="kpi-pct-asistencia-simple" class="text-xs font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">0%</span>
-          </div>
-        </div>
-
-        <div class="lg:col-span-3 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-blue-600 flex flex-col justify-between gap-3">
-          <div class="flex items-start justify-between gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Personas Evangelizadas</span>
-          </div>
-          <div class="flex items-center justify-between gap-2 my-0.5">
-            <div class="flex items-center gap-2">
-              <span id="kpi-evangelizados" class="text-3xl sm:text-4xl font-black text-slate-900 leading-none">0</span>
-              <span id="flecha-evang" class="text-2xl leading-none font-black select-none text-slate-400"></span>
-            </div>
-            <span id="badge-van-evang" class="hidden"></span>
-          </div>
-          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-            <span class="text-xs text-slate-500 font-medium">Prom. / presente</span>
-            <span id="kpi-prom-evang-presente" class="text-xs font-extrabold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">0.0</span>
-          </div>
-        </div>
-
-        <div class="lg:col-span-3 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-orange-500 flex flex-col justify-between gap-3">
-          <div class="flex items-start justify-between gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tratados Entregados</span>
-          </div>
-          <div class="flex items-center justify-between gap-2 my-0.5">
-            <div class="flex items-center gap-2">
-              <span id="kpi-tratados" class="text-3xl sm:text-4xl font-black text-slate-900 leading-none">0</span>
-              <span id="flecha-tratados" class="text-2xl leading-none font-black select-none text-slate-400"></span>
-            </div>
-            <span id="badge-van-tratados" class="hidden"></span>
-          </div>
-          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-            <span class="text-xs text-slate-500 font-medium">Tratados / evangelizado</span>
-            <span id="kpi-prom-tratados-evang" class="text-xs font-extrabold text-orange-800 bg-orange-50 px-2 py-0.5 rounded">0.0</span>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-indigo-600 flex items-center justify-between">
-          <div>
-            <p class="text-[11px] font-bold uppercase text-slate-400">Hermanos Activos</p>
-            <p id="kpi-activos" class="text-2xl font-black text-slate-900 mt-0.5">0</p>
+      <!-- FILA EJECUTIVA INFERIOR (4 + 4 + 4 PARA DAR MÁS PRESENCIA AL BULLET) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Evolución de Asistencia</h3>
+            <p class="text-[11px] text-slate-500">Composición por viernes y tasa efectiva (%)</p>
           </div>
-          <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">Padrón activo</span>
+          <div class="h-64 flex-1">
+            <canvas id="chart-asistencia"></canvas>
+          </div>
         </div>
 
-        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-rose-600 flex items-center justify-between">
-          <div>
-            <p class="text-[11px] font-bold uppercase text-slate-400">En Curso (Periodo)</p>
-            <p id="kpi-en-curso-periodo" class="text-2xl font-black text-rose-700 mt-0.5">0</p>
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Evangelizados y Tratados</h3>
+            <p class="text-[11px] text-slate-500">Comparativo por periodo con doble escala</p>
           </div>
-          <div class="text-right">
-            <p class="text-[10px] font-bold uppercase text-slate-400">Prom. semanas</p>
-            <p id="kpi-prom-semanas-curso" class="text-sm font-extrabold text-slate-800">0</p>
+          <div class="h-64 flex-1">
+            <canvas id="chart-evangelismo"></canvas>
           </div>
-        </div>
-      </div>
-
-      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-extrabold text-slate-900">Estadística de Líneas (Hermanos Presentes, Evangelizados y Tratados)</h2>
-            <p class="text-xs text-slate-500">Muestra la evolución de todo el periodo en cada fecha/mes, el valor sobre cada punto y el apoyo en Van en el detalle.</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="border border-emerald-200 bg-emerald-50/20 rounded-xl p-3">
-            <p class="text-xs font-extrabold text-emerald-900 mb-0.5">Hermanos Presentes</p>
-            <p id="linea-estado-hermanos" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
-            <div class="chart-box-sm"><canvas id="chart-var-hermanos"></canvas></div>
-          </div>
-          <div class="border border-blue-200 bg-blue-50/20 rounded-xl p-3">
-            <p class="text-xs font-extrabold text-blue-900 mb-0.5">Evangelizados</p>
-            <p id="linea-estado-evang" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
-            <div class="chart-box-sm"><canvas id="chart-var-evang"></canvas></div>
-          </div>
-          <div class="border border-orange-200 bg-orange-50/20 rounded-xl p-3">
-            <p class="text-xs font-extrabold text-orange-900 mb-0.5">Tratados Entregados</p>
-            <p id="linea-estado-tratados" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
-            <div class="chart-box-sm"><canvas id="chart-var-tratados"></canvas></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-4 bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
-          <div>
-            <h2 class="text-base font-extrabold text-slate-900">Asistencia Efectiva (Bullet)</h2>
-            <p class="text-xs text-slate-500 mb-3">Avance frente a habilitados y umbrales 60% / 80%</p>
-          </div>
-          <div class="chart-box"><canvas id="chart-dona"></canvas></div>
-          <p id="dona-empty-msg" class="text-xs text-slate-400 text-center hidden">Sin registros de asistencia en este filtro.</p>
         </div>
 
-        <div class="lg:col-span-4 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-          <h2 class="text-base font-extrabold text-slate-900">Asistencia por Periodo</h2>
-          <p class="text-xs text-slate-500 mb-3">Presentes, justificadas, injustificadas y % efectiva</p>
-          <div class="chart-box"><canvas id="chart-asistencia"></canvas></div>
-        </div>
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Asistencia Efectiva (Bullet)</h3>
+            <p class="text-[11px] text-slate-500">Avance frente a habilitados y umbrales 60% / 80%</p>
+          </div>
 
-        <div class="lg:col-span-4 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-          <h2 class="text-base font-extrabold text-slate-900">Evangelizados y Tratados</h2>
-          <p class="text-xs text-slate-500 mb-3">Comparativa de alcance y tratados entregados</p>
-          <div class="chart-box"><canvas id="chart-evangelismo"></canvas></div>
+          <div class="relative h-64 flex-1 flex items-center justify-center">
+            <canvas id="chart-dona"></canvas>
+
+            <p
+              id="dona-empty-msg"
+              class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 font-medium">
+              Sin registros en este filtro para graficar.
+            </p>
+          </div>
         </div>
       </div>
     </section>
 
     <section id="view-asistencia" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
-        <div class="flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 pb-4">
-          <div class="flex flex-wrap items-end gap-4">
-            <div>
-              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Fecha del Viernes</label>
-              <input id="reg-fecha" type="text" readonly class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white cursor-pointer" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Filtrar Obra</label>
-              <select id="reg-obra" onchange="renderListaAsistencia()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white">
-                <option value="TODAS">Todas las obras</option>
-                <option value="Los Olivos">Los Olivos</option>
-                <option value="Nuevo Amanecer">Nuevo Amanecer</option>
-                <option value="Los Heraldos">Los Heraldos</option>
-                <option value="SJL">SJL</option>
-                <option value="Belaunde">Belaunde</option>
-              </select>
-            </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-end justify-between gap-4">
+        <div class="flex flex-wrap gap-4 w-full sm:w-auto">
+          <div class="w-full sm:w-auto">
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Fecha del Viernes</label>
+            <input type="text" id="reg-fecha" readonly placeholder="Selecciona un viernes" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white cursor-pointer" />
           </div>
-          <div id="contador-rapido" class="text-xs font-bold text-emerald-900"></div>
-        </div>
-
-        <div class="space-y-3">
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-950">1. Evangelizados, Tratados y Visitas por Obra</h3>
-          <div id="grid-evangelismo-obras" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
-          <div class="flex justify-end">
-            <button id="btn-guardar-evang" type="button" onclick="guardarSoloEvangelismo()" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition">
-              Guardar Evangelizados, Tratados y Visitas
-            </button>
-          </div>
-        </div>
-
-        <div class="space-y-3 pt-2 border-t border-slate-100">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-950">2. Asistencia de Hermanos Matriculados</h3>
-            <div class="flex items-center gap-2 text-xs">
-              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">1 = Presente</span>
-              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">2 = Justificada</span>
-              <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold">0 = Injustificada</span>
-            </div>
-          </div>
-
-          <div id="lista-asistencia-body" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden"></div>
-
-          <div class="flex justify-end pt-2">
-            <button id="btn-guardar-asis" type="button" onclick="guardarSoloAsistencia()" class="bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold px-6 py-2.5 rounded-lg shadow transition">
-              Guardar Asistencia del Viernes
-            </button>
+          <div class="w-full sm:w-auto">
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Filtrar Obra</label>
+            <select id="reg-obra" onchange="renderListaAsistencia()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <option value="TODAS">Todas las Obras</option>
+              <option value="Los Olivos">Los Olivos</option>
+              <option value="Nuevo Amanecer">Nuevo Amanecer</option>
+              <option value="Los Heraldos">Los Heraldos</option>
+              <option value="SJL">SJL</option>
+              <option value="Belaunde">Belaunde</option>
+            </select>
           </div>
         </div>
       </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Evangelizados, Tratados y Visitas por Obra (Esta Fecha)</h3>
+            <p class="text-xs text-slate-500">Ingresa el número de visitas por obra (ej. 3 en SJL) para sumarlas en el Resumen Semanal y estadísticas.</p>
+          </div>
+          <button type="button" onclick="guardarSoloEvangelismo()" id="btn-guardar-evang" class="w-full sm:w-auto bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-4 py-2 rounded-lg text-xs shadow transition">
+            Guardar Evangelizados, Tratados y Visitas
+          </button>
+        </div>
+        <div id="grid-evangelismo-obras" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-xs font-bold text-slate-600 uppercase">Lista de Matriculados Activos (1=Presente, 2=Justificada, 0=Injustificada)</span>
+            <span id="contador-rapido" class="text-xs font-bold text-emerald-900"></span>
+          </div>
+          <button type="button" onclick="guardarSoloAsistencia()" id="btn-guardar-asis" class="w-full sm:w-auto bg-emerald-800 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-lg text-xs shadow transition">
+            Guardar Asistencia del Viernes
+          </button>
+        </div>
+        <div id="lista-asistencia-body" class="divide-y divide-slate-100"></div>
+      </div>
     </section>
 
-    <section id="view-cuotas" class="hidden space-y-4">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 class="text-lg font-extrabold text-slate-900">Control de Cuotas (S/ 2.00 por mes)</h2>
-            <p class="text-xs text-slate-500">Haz clic en cada celda para marcar o desmarcar pagado (P). Se guarda automáticamente.</p>
-          </div>
-          <div class="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-xl text-right">
-            <p class="text-[11px] font-bold uppercase text-emerald-800">Total Recaudado</p>
-            <p id="total-recaudado-global" class="text-xl font-black text-emerald-950">S/ 0.00</p>
-          </div>
+    <section id="view-cuotas" class="hidden space-y-6">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Control de Cuotas Mensuales (S/ 2.00 fijo)</h2>
+          <p class="text-xs text-slate-500">Haz clic en cualquier mes para marcar o desmarcar el pago de S/ 2.00. Se guarda automáticamente.</p>
         </div>
+        <div class="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-lg text-right">
+          <span class="block text-[11px] font-bold text-emerald-800 uppercase">Total Recaudado General</span>
+          <span id="total-recaudado-global" class="text-xl font-extrabold text-emerald-700">S/ 0.00</span>
+        </div>
+      </div>
 
-        <div class="overflow-x-auto border border-slate-200 rounded-xl">
-          <table class="min-w-full text-xs divide-y divide-slate-200">
-            <thead id="cuotas-thead" class="bg-slate-800 text-white uppercase"></thead>
-            <tbody id="cuotas-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
-          </table>
-        </div>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-800 text-white uppercase">
+            <tr id="cuotas-thead"></tr>
+          </thead>
+          <tbody id="cuotas-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
       </div>
     </section>
 
     <section id="view-matriculados" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-extrabold text-slate-900">Matriculados y Control de Faltas</h2>
-            <p id="subtab-mat-descripcion" class="text-xs text-slate-500">Matriculados activos y sus faltas acumuladas en el mes.</p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="subtab-mat-activos" type="button" onclick="cambiarSubtabMatriculados('activos')"
-              class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white shadow-sm transition">
-              <span>Activos</span>
-              <span id="count-subtab-activos" class="ml-1.5 bg-white/20 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
-            </button>
-            <button id="subtab-mat-curso" type="button" onclick="cambiarSubtabMatriculados('curso')"
-              class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-800 transition">
-              <span>En Curso</span>
-              <span id="count-subtab-curso" class="ml-1.5 bg-red-100 text-red-800 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
-            </button>
-            <button id="subtab-mat-inactivos" type="button" onclick="cambiarSubtabMatriculados('inactivos')"
-              class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-              <span>Inactivos</span>
-              <span id="count-subtab-inactivos" class="ml-1.5 bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-          <input id="nuevo-nombre" type="text" placeholder="Nombres y apellidos del nuevo hermano" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
-          <select id="nuevo-obra" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="text-sm font-bold text-slate-800 mb-3">Agregar Nuevo Matriculado</h3>
+        <div class="flex flex-wrap gap-3">
+          <input type="text" id="nuevo-nombre" placeholder="Nombres y Apellidos" class="border border-slate-300 rounded-lg px-3 py-2 text-sm flex-1 min-w-[200px]" />
+          <select id="nuevo-obra" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
             <option value="Los Olivos">Los Olivos</option>
             <option value="Nuevo Amanecer">Nuevo Amanecer</option>
             <option value="Los Heraldos">Los Heraldos</option>
             <option value="SJL">SJL</option>
             <option value="Belaunde">Belaunde</option>
           </select>
-          <button type="button" onclick="agregarHermano()" class="bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold rounded-lg px-4 py-2 transition">
-            + Agregar Hermano
+          <button type="button" onclick="agregarHermano()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+            + Matricular
           </button>
         </div>
+      </div>
 
-        <div class="overflow-x-auto border border-slate-200 rounded-xl">
-          <table class="min-w-full text-xs divide-y divide-slate-200">
-            <thead id="matriculados-thead" class="bg-slate-800 text-white uppercase"></thead>
-            <tbody id="matriculados-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
-          </table>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="subtab-mat-activos" onclick="cambiarSubtabMatriculados('activos')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white shadow-sm transition">
+            Activos (<span id="count-subtab-activos">0</span>)
+          </button>
+          <button type="button" id="subtab-mat-curso" onclick="cambiarSubtabMatriculados('curso')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-800 transition">
+            En Curso (<span id="count-subtab-curso">0</span>)
+          </button>
+          <button type="button" id="subtab-mat-inactivos" onclick="cambiarSubtabMatriculados('inactivos')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            Inactivos (<span id="count-subtab-inactivos">0</span>)
+          </button>
         </div>
+        <p id="subtab-mat-descripcion" class="text-xs text-slate-500">
+          Matriculados activos y sus faltas acumuladas en el mes.
+        </p>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-800 text-white uppercase">
+            <tr id="matriculados-thead"></tr>
+          </thead>
+          <tbody id="matriculados-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
       </div>
     </section>
 
     <section id="view-candidatos" class="hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <div class="flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <h2 class="text-lg font-extrabold text-slate-900">Candidatos a Curso de Evangelismo</h2>
-            <p class="text-xs text-slate-500">
-              Hermanos que alcanzaron el límite de faltas en el mes (3 injustificadas o 4 justificadas) para revisión con el pastor.
-            </p>
-          </div>
-          <div class="flex items-center gap-3">
-            <div>
-              <label for="filtro-obra-candidatos" class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Filtrar Obra</label>
-              <select id="filtro-obra-candidatos" onchange="renderCandidatos()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white">
-                <option value="TODAS">Todas las obras</option>
-                <option value="Los Olivos">Los Olivos</option>
-                <option value="Nuevo Amanecer">Nuevo Amanecer</option>
-                <option value="Los Heraldos">Los Heraldos</option>
-                <option value="SJL">SJL</option>
-                <option value="Belaunde">Belaunde</option>
-              </select>
-            </div>
-          </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-amber-200 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Candidatos a Curso de Evangelismo</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Solo se muestran hermanos activos que alcanzaron el límite de faltas en el mes (3+ injustificadas o 4+ justificadas) para conversar con el pastor.
+          </p>
         </div>
-
-        <div id="lista-candidatos-body" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <p class="text-xs text-slate-400">Cargando candidatos...</p>
+        <div class="flex items-center gap-2">
+          <label for="filtro-obra-candidatos" class="text-xs font-bold text-slate-600 uppercase">Obra:</label>
+          <select id="filtro-obra-candidatos" onchange="renderCandidatos()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-slate-50">
+            <option value="TODAS">Todas las Obras</option>
+            <option value="Los Olivos">Los Olivos</option>
+            <option value="Nuevo Amanecer">Nuevo Amanecer</option>
+            <option value="Los Heraldos">Los Heraldos</option>
+            <option value="SJL">SJL</option>
+            <option value="Belaunde">Belaunde</option>
+          </select>
         </div>
       </div>
-    </section>
 
+      <div id="lista-candidatos-body" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
   </main>
 
-  <script src="app.js"></script>
+  <div
+    id="floating-dock"
+    class="floating-dock"
+    style="display: none; position: fixed; right: 0.35rem; top: 50%; transform: translateY(-50%); z-index: 900; flex-direction: column; gap: 0.75rem; align-items: center;">
+    <button
+      type="button"
+      id="dock-tab-resumen"
+      onclick="togglePanelFlotante('resumen')"
+      style="background-color: #1d4ed8; color: #ffffff; writing-mode: vertical-rl;"
+      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-blue-200/80 hover:bg-blue-800 hover:scale-105 active:scale-95 transition cursor-pointer"
+      title="Abrir Resumen Semanal">
+      Resumen
+    </button>
+    <button
+      type="button"
+      id="dock-tab-curso"
+      onclick="togglePanelFlotante('curso')"
+      style="background-color: #dc2626; color: #ffffff; writing-mode: vertical-rl;"
+      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-red-200/80 hover:bg-red-700 hover:scale-105 active:scale-95 transition cursor-pointer"
+      title="Abrir Hermanos en Curso">
+      Curso
+    </button>
+    <button
+      type="button"
+      id="dock-tab-multas"
+      onclick="togglePanelFlotante('multas')"
+      style="background-color: #b45309; color: #ffffff; writing-mode: vertical-rl;"
+      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-amber-200/80 hover:bg-amber-800 hover:scale-105 active:scale-95 transition cursor-pointer"
+      title="Abrir Multas por Polo">
+      Multas
+    </button>
+  </div>
+
+  <aside id="panel-resumen" class="floating-drawer hidden" aria-label="Resumen Semanal" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
+    <div class="bg-blue-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold tracking-wide">Resumen Semanal</span>
+        <span id="badge-fecha-resumen" class="bg-blue-900/80 text-blue-100 text-[10px] font-bold px-2 py-0.5 rounded">—</span>
+      </div>
+      <button type="button" onclick="cerrarPanelFlotante('resumen')" title="Ocultar ventana" class="bg-blue-950/75 hover:bg-blue-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
+        ▸ Ocultar
+      </button>
+    </div>
+    <div class="px-3 pt-2 pb-1.5 bg-blue-50/70 border-b border-blue-100">
+      <label for="resumen-semana-select" class="block text-[10px] font-bold text-blue-900 uppercase mb-0.5">Buscar / Elegir Fecha</label>
+      <select id="resumen-semana-select" onchange="renderResumenSemanal(this.value)" class="w-full border border-blue-200 bg-white rounded px-2 py-1 text-[11px] font-semibold text-slate-800">
+        <option value="">Última semana</option>
+      </select>
+    </div>
+    <div id="widget-resumen-body" class="p-3 max-h-[26rem] overflow-y-auto text-[11px] space-y-1.5 bg-slate-50/90">
+      <p class="text-slate-500 text-center py-2">Cargando resumen...</p>
+    </div>
+  </aside>
+
+  <aside id="panel-curso" class="floating-drawer hidden" aria-label="Hermanos en curso de evangelismo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
+    <div class="bg-red-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+        <span class="text-xs font-bold tracking-wide">Curso de Evangelismo</span>
+        <span id="badge-count-clases" class="bg-red-950/75 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
+      </div>
+      <button type="button" onclick="cerrarPanelFlotante('curso')" title="Ocultar ventana" class="bg-red-950/75 hover:bg-red-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
+        ▸ Ocultar
+      </button>
+    </div>
+    <div id="widget-clases-body" class="p-3 max-h-72 overflow-y-auto space-y-2 bg-red-50/40 text-xs">
+      <p class="text-slate-500 text-center py-2">Ningún hermano marcado en curso de evangelismo.</p>
+    </div>
+  </aside>
+
+  <aside id="panel-multas" class="floating-drawer hidden" aria-label="Multas por Polo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
+    <div class="bg-amber-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold tracking-wide">Multas Polo (S/ 1)</span>
+        <span id="badge-count-multas" class="bg-amber-950/75 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
+      </div>
+      <button type="button" onclick="cerrarPanelFlotante('multas')" title="Ocultar ventana" class="bg-amber-950/75 hover:bg-amber-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
+        ▸ Ocultar
+      </button>
+    </div>
+    <div id="widget-multas-body" class="p-3 max-h-80 overflow-y-auto space-y-2 bg-amber-50/40 text-xs">
+      <p class="text-slate-500 text-center py-2">Sin multas pendientes.</p>
+    </div>
+  </aside>
+
+  <script src="app.js?v=9"></script>
 </body>
 </html>
