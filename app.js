@@ -1056,13 +1056,13 @@ function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo) {
   }
   const diff = arr[idx] - arr[idx - 1];
   if (diff > 0) {
-    el.textContent = `▲ Subió +${diff} respecto al anterior (Actual: ${arr[idx]})`;
+    el.textContent = `▲ Subió +${diff} vs. anterior (Actual: ${arr[idx]})`;
     el.className = "text-[11px] font-bold text-emerald-700 mb-2";
   } else if (diff < 0) {
-    el.textContent = `▼ Bajó ${Math.abs(diff)} respecto al anterior (Actual: ${arr[idx]})`;
+    el.textContent = `▼ Bajó ${Math.abs(diff)} vs. anterior (Actual: ${arr[idx]})`;
     el.className = "text-[11px] font-bold text-red-700 mb-2";
   } else {
-    el.textContent = `Sin cambio respecto al anterior (Actual: ${arr[idx]})`;
+    el.textContent = `Sin cambio vs. anterior (Actual: ${arr[idx]})`;
     el.className = "text-[11px] font-semibold text-slate-600 mb-2";
   }
 }
@@ -1102,66 +1102,26 @@ function calcularMetricasCursoPeriodo(mes, fecha, obra) {
   };
 }
 
-function aplicarFlechaYTextoTarjeta({ flechaId, textoId, arr, idxObjetivo, etiquetaPeriodo, mostrarCantidad }) {
+function aplicarFlechaTarjeta(flechaId, arr, idxObjetivo) {
   const flechaEl = document.getElementById(flechaId);
-  const textoEl = document.getElementById(textoId);
+  if (!flechaEl) return;
 
-  if (!arr || arr.length === 0 || idxObjetivo < 0 || idxObjetivo >= arr.length) {
-    if (flechaEl) {
-      flechaEl.textContent = "•";
-      flechaEl.className = "text-3xl leading-none font-black select-none text-slate-300";
-    }
-    if (textoEl) {
-      textoEl.textContent = "Sin registro previo";
-      textoEl.className = "text-xs font-semibold text-slate-400 mt-2 pt-2 border-t border-slate-100 text-center";
-    }
-    return;
-  }
-
-  if (idxObjetivo === 0) {
-    if (flechaEl) {
-      flechaEl.textContent = "•";
-      flechaEl.className = "text-3xl leading-none font-black select-none text-slate-400";
-    }
-    if (textoEl) {
-      textoEl.textContent = `Primer registro (${etiquetaPeriodo})`;
-      textoEl.className = "text-xs font-semibold text-slate-500 mt-2 pt-2 border-t border-slate-100 text-center";
-    }
+  if (!arr || arr.length === 0 || idxObjetivo <= 0 || idxObjetivo >= arr.length) {
+    flechaEl.textContent = "";
+    flechaEl.className = "text-2xl leading-none font-black select-none text-slate-400";
     return;
   }
 
   const diff = arr[idxObjetivo] - arr[idxObjetivo - 1];
   if (diff > 0) {
-    if (flechaEl) {
-      flechaEl.textContent = "▲";
-      flechaEl.className = "text-3xl leading-none font-black select-none text-emerald-600";
-    }
-    if (textoEl) {
-      textoEl.textContent = mostrarCantidad
-        ? `Subió +${diff} respecto a ${etiquetaPeriodo}`
-        : `Subió respecto a ${etiquetaPeriodo}`;
-      textoEl.className = "text-xs font-bold text-emerald-700 mt-2 pt-2 border-t border-slate-100 text-center";
-    }
+    flechaEl.textContent = "▲";
+    flechaEl.className = "text-2xl leading-none font-black select-none text-emerald-600";
   } else if (diff < 0) {
-    if (flechaEl) {
-      flechaEl.textContent = "▼";
-      flechaEl.className = "text-3xl leading-none font-black select-none text-red-600";
-    }
-    if (textoEl) {
-      textoEl.textContent = mostrarCantidad
-        ? `Bajó ${Math.abs(diff)} respecto a ${etiquetaPeriodo}`
-        : `Bajó respecto a ${etiquetaPeriodo}`;
-      textoEl.className = "text-xs font-bold text-red-700 mt-2 pt-2 border-t border-slate-100 text-center";
-    }
+    flechaEl.textContent = "▼";
+    flechaEl.className = "text-2xl leading-none font-black select-none text-red-600";
   } else {
-    if (flechaEl) {
-      flechaEl.textContent = "—";
-      flechaEl.className = "text-2xl leading-none font-black select-none text-slate-400";
-    }
-    if (textoEl) {
-      textoEl.textContent = `Sin cambio respecto a ${etiquetaPeriodo}`;
-      textoEl.className = "text-xs font-semibold text-slate-500 mt-2 pt-2 border-t border-slate-100 text-center";
-    }
+    flechaEl.textContent = "";
+    flechaEl.className = "text-2xl leading-none font-black select-none text-slate-400";
   }
 }
 
@@ -1170,7 +1130,8 @@ function renderDashboard() {
   const fecha = document.getElementById("filtro-fecha").value;
   const obra = document.getElementById("filtro-obra").value;
 
-  const asisFiltrada = DB.asistencia.filter(r => {
+  // 1) Datos filtrados para los KPIs y tarjeta bullet (respetan mes + viernes específico + obra)
+  const asisKpi = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     const f = claveFecha(r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
@@ -1179,7 +1140,7 @@ function renderDashboard() {
     return true;
   });
 
-  const evangFiltrada = DB.evangelismo.filter(r => {
+  const evangKpi = DB.evangelismo.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     const f = claveFecha(r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
@@ -1188,24 +1149,24 @@ function renderDashboard() {
     return true;
   });
 
-  const asisActivos = asisFiltrada.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
+  const asisKpiActivos = asisKpi.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
-  const pres = asisActivos.filter(r => parsearCodigoAsistencia(r) === 1).length;
-  const just = asisActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
-  const inj = asisActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
+  const pres = asisKpiActivos.filter(r => parsearCodigoAsistencia(r) === 1).length;
+  const just = asisKpiActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
+  const inj = asisKpiActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
 
-  const fechasConsideradas = [...new Set([
-    ...asisFiltrada.map(r => claveFecha(r.Fecha)),
-    ...evangFiltrada.map(r => claveFecha(r.Fecha))
+  const fechasKpi = [...new Set([
+    ...asisKpi.map(r => claveFecha(r.Fecha)),
+    ...evangKpi.map(r => claveFecha(r.Fecha))
   ].filter(Boolean))];
 
-  const vis = fechasConsideradas.reduce((acc, fIso) => acc + obtenerVisitasPorObraYFecha(fIso, obra), 0);
+  const vis = fechasKpi.reduce((acc, fIso) => acc + obtenerVisitasPorObraYFecha(fIso, obra), 0);
 
   const totalReg = pres + just + inj;
   const pct = totalReg > 0 ? Math.round((pres / totalReg) * 100) : 0;
 
-  const totEvang = evangFiltrada.reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
-  const totTrat = evangFiltrada.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
+  const totEvang = evangKpi.reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
+  const totTrat = evangKpi.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
@@ -1222,73 +1183,27 @@ function renderDashboard() {
   if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
   if (elPromSem) elPromSem.textContent = cursoMetrics.promSemanas;
 
+  // 2) Datos del periodo (todo el mes seleccionado o todo el año) para las gráficas de líneas y barras
+  const asisPeriodo = DB.asistencia.filter(r => {
+    const m = mesClave(r.Anio_Mes, r.Fecha);
+    if (mes !== "TODOS" && m !== mes) return false;
+    if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
+    return true;
+  });
+
+  const evangPeriodo = DB.evangelismo.filter(r => {
+    const m = mesClave(r.Anio_Mes, r.Fecha);
+    if (mes !== "TODOS" && m !== mes) return false;
+    if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
+    return true;
+  });
+
   const groupKey = mes === "TODOS" ? "MES" : "FECHA";
-  const etiquetaPeriodo = groupKey === "MES" ? "el mes anterior" : "la semana anterior";
-
-  // Serie completa para que al elegir una fecha específica pueda compararse con la fecha anterior
-  const clavesTodas = [...new Set([
-    ...DB.asistencia
-      .filter(r => obra === "TODAS" || normalizarObraTexto(r.Obra) === obra)
-      .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)),
-    ...DB.evangelismo
-      .filter(r => obra === "TODAS" || normalizarObraTexto(r.Obra) === obra)
-      .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha))
-  ].filter(Boolean))].sort();
-
   const coincideClave = (r, c) => (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === c;
 
-  const seriePresCompleta = clavesTodas.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) &&
-    (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    parsearCodigoAsistencia(r) === 1
-  ).length);
-
-  const serieEvCompleta = clavesTodas.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0));
-
-  const serieTrCompleta = clavesTodas.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
-
-  const claveObjetivo = (groupKey === "FECHA" && fecha !== "TODAS")
-    ? fecha
-    : (groupKey === "MES" && mes !== "TODOS")
-      ? mes
-      : (clavesTodas[clavesTodas.length - 1] || "");
-
-  const idxObjetivo = claveObjetivo ? clavesTodas.indexOf(claveObjetivo) : (clavesTodas.length - 1);
-
-  aplicarFlechaYTextoTarjeta({
-    flechaId: "flecha-asistencia",
-    textoId: "kpi-var-asistencia",
-    arr: seriePresCompleta,
-    idxObjetivo,
-    etiquetaPeriodo,
-    mostrarCantidad: false
-  });
-  aplicarFlechaYTextoTarjeta({
-    flechaId: "flecha-evang",
-    textoId: "kpi-var-evang",
-    arr: serieEvCompleta,
-    idxObjetivo,
-    etiquetaPeriodo,
-    mostrarCantidad: false
-  });
-  aplicarFlechaYTextoTarjeta({
-    flechaId: "flecha-tratados",
-    textoId: "kpi-var-tratados",
-    arr: serieTrCompleta,
-    idxObjetivo,
-    etiquetaPeriodo,
-    mostrarCantidad: false
-  });
-
-  // Series visibles según mes/fecha para gráficas
   const claves = [...new Set([
-    ...asisFiltrada.map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)),
-    ...evangFiltrada.map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha))
+    ...asisPeriodo.map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)),
+    ...evangPeriodo.map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha))
   ].filter(Boolean))].sort();
 
   const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
@@ -1314,6 +1229,24 @@ function renderDashboard() {
     parsearCodigoAsistencia(r) === 0
   ).length);
 
+  const serieEv = claves.map(c => DB.evangelismo
+    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
+    .reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0));
+
+  const serieTr = claves.map(c => DB.evangelismo
+    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
+    .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
+
+  // Flechas en las 3 tarjetas superiores según el viernes elegido (o el último si está en "Todas las semanas")
+  const claveObjetivo = (groupKey === "FECHA" && fecha !== "TODAS")
+    ? fecha
+    : (claves[claves.length - 1] || "");
+  const idxObjetivo = claveObjetivo ? claves.indexOf(claveObjetivo) : (claves.length - 1);
+
+  aplicarFlechaTarjeta("flecha-asistencia", seriePres, idxObjetivo);
+  aplicarFlechaTarjeta("flecha-evang", serieEv, idxObjetivo);
+  aplicarFlechaTarjeta("flecha-tratados", serieTr, idxObjetivo);
+
   const calcularHabilitadosEnClave = (c) => {
     const fechaRef = groupKey === "FECHA"
       ? c
@@ -1333,15 +1266,7 @@ function renderDashboard() {
     return base > 0 ? Math.round((pVal / base) * 100) : 0;
   });
 
-  const serieEv = claves.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0));
-
-  const serieTr = claves.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
-
-  const idxGrafica = claves.length - 1;
+  const idxGrafica = idxObjetivo >= 0 ? idxObjetivo : (claves.length - 1);
   actualizarTextoLineaEstado("linea-estado-hermanos", seriePres, "presentes", idxGrafica);
   actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica);
   actualizarTextoLineaEstado("linea-estado-tratados", serieTr, "tratados", idxGrafica);
