@@ -842,13 +842,49 @@ function obtenerVisitasPorObraYFecha(fechaIso, obraNombre) {
   return total;
 }
 
-function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr) {
+function esRegistroPresenteEnVan(reg) {
+  if (!reg || parsearCodigoAsistencia(reg) !== 1) return false;
+  const valVan = String(reg.En_Van ?? reg.en_van ?? "").trim().toUpperCase();
+  if (["SI", "SÍ", "TRUE", "1", "YES"].includes(valVan)) return true;
+  const obsTxt = extraerTextoObservacion(reg)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return /\bvan\b/.test(obsTxt);
+}
+
+function obtenerSedeAsistenciaNormalizada(reg) {
+  const sedeRaw = String(reg.Sede_Asistencia || reg.sede_asistencia || "").trim();
+  const sedeNorm = sedeRaw ? (normalizarObraTexto(sedeRaw) || sedeRaw) : "";
+  if (sedeNorm && OBRAS.includes(sedeNorm)) return sedeNorm;
+  const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+  return origenReg || sedeNorm || OBRAS[0];
+}
+
+function contarVanEnClave(clave, groupKey, obra) {
+  const coincide = (r) => (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === clave;
+  return DB.asistencia.filter(r => {
+    if (!coincide(r)) return false;
+    if (estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha))) return false;
+    if (!esRegistroPresenteEnVan(r)) return false;
+    if (obra && obra !== "TODAS") {
+      return obtenerSedeAsistenciaNormalizada(r) === obra;
+    }
+    return true;
+  }).length;
+}
+
+function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, vanArr) {
   if (instanceRef) instanceRef.destroy();
   const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
+  const safeVan = Array.isArray(vanArr) ? vanArr.map(v => Number(v) || 0) : safeArr.map(() => 0);
+
   const avgVal = safeArr.length > 0
     ? Number((safeArr.reduce((a, b) => a + b, 0) / safeArr.length).toFixed(1))
     : 0;
   const avgSeries = safeArr.map(() => avgVal);
+  const maxVal = Math.max(0, ...safeArr, avgVal);
+  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.18) : 5;
 
   const rgbaMap = {
     "#f97316": "rgba(249, 115, 22, 0.16)",
@@ -856,6 +892,33 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
     "#16a34a": "rgba(22, 163, 74, 0.16)"
   };
   const areaColor = rgbaMap[colorHex] || "rgba(37, 99, 235, 0.14)";
+
+  const pointRadii = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 5.2 : 3.5));
+  const pointBorderColors = safeArr.map((_, idx) => (safeVan[idx] > 0 ? "#0f172a" : colorHex));
+  const pointBorderWidths = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 2 : 1.5));
+
+  const valoresSobrePuntosPlugin = {
+    id: "valoresSobrePuntos_" + canvasId,
+    afterDatasetsDraw(chart) {
+      const { ctx, data } = chart;
+      const meta = chart.getDatasetMeta(0);
+      if (!meta || !meta.data) return;
+
+      ctx.save();
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+
+      meta.data.forEach((pt, idx) => {
+        const val = data.datasets[0]?.data?.[idx];
+        if (val === undefined || val === null) return;
+        const tieneVan = (safeVan[idx] || 0) > 0;
+        ctx.fillStyle = tieneVan ? "#0f172a" : colorHex;
+        ctx.fillText(String(val), pt.x, pt.y - 6);
+      });
+      ctx.restore();
+    }
+  };
 
   return new Chart(document.getElementById(canvasId), {
     type: "line",
@@ -870,8 +933,11 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
           fill: true,
           tension: 0.15,
           borderWidth: 2.2,
-          pointRadius: 3.5,
-          pointBackgroundColor: colorHex
+          pointRadius: pointRadii,
+          pointHoverRadius: 6.5,
+          pointBackgroundColor: colorHex,
+          pointBorderColor: pointBorderColors,
+          pointBorderWidth: pointBorderWidths
         },
         {
           label: `Promedio (${avgVal})`,
@@ -889,8 +955,14 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: {
+        padding: { top: 14, right: 8, left: 2 }
+      },
       scales: {
-        y: { beginAtZero: true }
+        y: {
+          beginAtZero: true,
+          suggestedMax
+        }
       },
       plugins: {
         legend: {
@@ -911,17 +983,22 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
               }
               const idx = ctx.dataIndex;
               const val = ctx.parsed.y;
-              if (idx === 0) return `${labelText}: ${val} (Prom: ${avgVal})`;
+              const vanCant = safeVan[idx] || 0;
+              const vanTag = vanCant > 0 ? `🚐 Van: ${vanCant} (Refuerzo)` : `Van: 0`;
+
+              if (idx === 0) return [`${labelText}: ${val}`, vanTag];
               const prev = safeArr[idx - 1];
               const diff = val - prev;
-              if (diff > 0) return `${labelText}: ${val} (▲ Subió +${diff})`;
-              if (diff < 0) return `${labelText}: ${val} (▼ Bajó ${Math.abs(diff)})`;
-              return `${labelText}: ${val} (Sin cambio)`;
+              const trendTag = diff > 0
+                ? `▲ Subió +${diff} vs. anterior`
+                : (diff < 0 ? `▼ Bajó ${Math.abs(diff)} vs. anterior` : `Sin cambio vs. anterior`);
+              return [`${labelText}: ${val} (${trendTag})`, vanTag];
             }
           }
         }
       }
-    }
+    },
+    plugins: [valoresSobrePuntosPlugin]
   });
 }
 
@@ -1038,7 +1115,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   });
 }
 
-function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo) {
+function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, vanArr) {
   const el = document.getElementById(elId);
   if (!el) return;
   if (!arr || arr.length === 0) {
@@ -1049,20 +1126,23 @@ function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo) {
     ? idxObjetivo
     : arr.length - 1;
 
+  const vanCant = Array.isArray(vanArr) ? (Number(vanArr[idx]) || 0) : 0;
+  const vanSufijo = vanCant > 0 ? ` • Van: ${vanCant}` : "";
+
   if (idx === 0) {
-    el.textContent = `Actual: ${arr[idx]} ${unidad} (primer registro)`;
+    el.textContent = `Actual: ${arr[idx]} ${unidad} (primer registro)${vanSufijo}`;
     el.className = "text-[11px] font-semibold text-slate-600 mb-2";
     return;
   }
   const diff = arr[idx] - arr[idx - 1];
   if (diff > 0) {
-    el.textContent = `▲ Subió +${diff} vs. anterior (Actual: ${arr[idx]})`;
+    el.textContent = `▲ Subió +${diff} vs. anterior (Actual: ${arr[idx]})${vanSufijo}`;
     el.className = "text-[11px] font-bold text-emerald-700 mb-2";
   } else if (diff < 0) {
-    el.textContent = `▼ Bajó ${Math.abs(diff)} vs. anterior (Actual: ${arr[idx]})`;
+    el.textContent = `▼ Bajó ${Math.abs(diff)} vs. anterior (Actual: ${arr[idx]})${vanSufijo}`;
     el.className = "text-[11px] font-bold text-red-700 mb-2";
   } else {
-    el.textContent = `Sin cambio vs. anterior (Actual: ${arr[idx]})`;
+    el.textContent = `Sin cambio vs. anterior (Actual: ${arr[idx]})${vanSufijo}`;
     el.className = "text-[11px] font-semibold text-slate-600 mb-2";
   }
 }
@@ -1170,6 +1250,9 @@ function renderDashboard() {
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
+  const promEvangPorPresente = pres > 0 ? (totEvang / pres).toFixed(1) : "0.0";
+  const promTratadosPorEvang = totEvang > 0 ? (totTrat / totEvang).toFixed(1) : "0.0";
+
   document.getElementById("kpi-presentes").textContent = pres;
   document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
   document.getElementById("kpi-evangelizados").textContent = totEvang;
@@ -1178,6 +1261,12 @@ function renderDashboard() {
   document.getElementById("kpi-injust").textContent = inj;
   document.getElementById("kpi-visitas").textContent = vis;
   document.getElementById("kpi-activos").textContent = activos;
+
+  const elPromEvPres = document.getElementById("kpi-prom-evang-presente");
+  const elPromTrEv = document.getElementById("kpi-prom-tratados-evang");
+  if (elPromEvPres) elPromEvPres.textContent = promEvangPorPresente;
+  if (elPromTrEv) elPromTrEv.textContent = promTratadosPorEvang;
+
   const elCursoPer = document.getElementById("kpi-en-curso-periodo");
   const elPromSem = document.getElementById("kpi-prom-semanas-curso");
   if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
@@ -1237,6 +1326,8 @@ function renderDashboard() {
     .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
     .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
 
+  const serieVan = claves.map(c => contarVanEnClave(c, groupKey, obra));
+
   // Flechas en las 3 tarjetas superiores según el viernes elegido (o el último si está en "Todas las semanas")
   const claveObjetivo = (groupKey === "FECHA" && fecha !== "TODAS")
     ? fecha
@@ -1267,13 +1358,13 @@ function renderDashboard() {
   });
 
   const idxGrafica = idxObjetivo >= 0 ? idxObjetivo : (claves.length - 1);
-  actualizarTextoLineaEstado("linea-estado-hermanos", seriePres, "presentes", idxGrafica);
-  actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica);
-  actualizarTextoLineaEstado("linea-estado-tratados", serieTr, "tratados", idxGrafica);
+  actualizarTextoLineaEstado("linea-estado-hermanos", seriePres, "presentes", idxGrafica, serieVan);
+  actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica, serieVan);
+  actualizarTextoLineaEstado("linea-estado-tratados", serieTr, "tratados", idxGrafica, serieVan);
 
-  chartVarHermanos = crearGraficoLineaReal("chart-var-hermanos", chartVarHermanos, "Hermanos Presentes", seriePres, "#16a34a", labels);
-  chartVarEvang = crearGraficoLineaReal("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels);
-  chartVarTratados = crearGraficoLineaReal("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels);
+  chartVarHermanos = crearGraficoLineaReal("chart-var-hermanos", chartVarHermanos, "Hermanos Presentes", seriePres, "#16a34a", labels, serieVan);
+  chartVarEvang = crearGraficoLineaReal("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieVan);
+  chartVarTratados = crearGraficoLineaReal("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieVan);
 
   const totalHabilitadosPeriodo = serieHabilitados.length > 0
     ? serieHabilitados.reduce((a, b) => a + b, 0)
@@ -1443,17 +1534,6 @@ function renderResumenSemanal(fechaElegida) {
     if (idKey) matriculadosById.set(idKey, m);
   });
 
-  const esRegistroEnVan = (reg) => {
-    if (!reg) return false;
-    const valVan = String(reg.En_Van ?? reg.en_van ?? "").trim().toUpperCase();
-    if (["SI", "SÍ", "TRUE", "1", "YES"].includes(valVan)) return true;
-    const obsTxt = extraerTextoObservacion(reg)
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-    return /\bvan\b/.test(obsTxt);
-  };
-
   const obtenerObraOrigenPresente = (reg) => {
     const idH = String(reg.ID_Hermano || reg.ID || "").trim();
     const mat = matriculadosById.get(idH);
@@ -1474,7 +1554,7 @@ function renderResumenSemanal(fechaElegida) {
     return origenMat || sedeNorm || origenReg || OBRAS[0];
   };
 
-  const totalEnVan = presentes.filter(esRegistroEnVan).length;
+  const totalEnVan = presentes.filter(esRegistroPresenteEnVan).length;
 
   const detalleObras = OBRAS.map(obraCanon => {
     const enSede = presentes.filter(r => obtenerSedeEfectivaPresente(r) === obraCanon);
@@ -1486,7 +1566,7 @@ function renderResumenSemanal(fechaElegida) {
 
     enSede.forEach(r => {
       const origen = obtenerObraOrigenPresente(r);
-      const usaVan = esRegistroEnVan(r);
+      const usaVan = esRegistroPresenteEnVan(r);
       if (origen === obraCanon) {
         propios += 1;
       } else if (usaVan) {
