@@ -1002,7 +1002,7 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
   });
 }
 
-function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habilitadosVal, pctCumplimiento) {
+function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habilitadosVal, pctCumplimiento, detalleResumen) {
   if (instanceRef) instanceRef.destroy();
   const canvasEl = document.getElementById(canvasId);
   if (!canvasEl) return null;
@@ -1010,52 +1010,94 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   const actual = Math.max(0, Number(presentesVal) || 0);
   const referencia = Math.max(actual, Number(habilitadosVal) || 0, 1);
   const pct = Math.max(0, Math.min(100, Number(pctCumplimiento) || 0));
+  const subInfo = detalleResumen || `${actual} de ${referencia} habilitados`;
+
+  const colorBarra = pct >= 80 ? "#059669" : (pct >= 60 ? "#0284c7" : "#d97706");
 
   const bulletPlugin = {
-    id: "bulletThresholdPlugin_" + canvasId,
+    id: "bulletExecutivePlugin_" + canvasId,
     beforeDatasetsDraw(chart) {
       const { ctx, chartArea, scales } = chart;
       if (!chartArea || !scales.x) return;
       const xScale = scales.x;
 
+      const barTop = chartArea.top + 36;
+      const barHeight = Math.min(48, Math.max(30, (chartArea.bottom - chartArea.top) * 0.28));
+      const barBottom = barTop + barHeight;
+
       const bands = [
-        { from: 0, to: 0.6, color: "rgba(241, 245, 249, 0.95)" },
-        { from: 0.6, to: 0.8, color: "rgba(226, 232, 240, 0.95)" },
-        { from: 0.8, to: 1.0, color: "rgba(209, 250, 229, 0.75)" }
+        { from: 0.0, to: 0.6, color: "#f1f5f9" },
+        { from: 0.6, to: 0.8, color: "#e0f2fe" },
+        { from: 0.8, to: 1.0, color: "#dcfce7" }
       ];
 
       ctx.save();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "800 15px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${pct}%`, chartArea.left, chartArea.top + 14);
+
+      ctx.fillStyle = "#475569";
+      ctx.font = "600 11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(subInfo, chartArea.right, chartArea.top + 14);
+
       bands.forEach(b => {
         const xStart = xScale.getPixelForValue(referencia * b.from);
         const xEnd = xScale.getPixelForValue(referencia * b.to);
         ctx.fillStyle = b.color;
-        ctx.fillRect(xStart, chartArea.top + 8, Math.max(0, xEnd - xStart), Math.max(10, chartArea.bottom - chartArea.top - 16));
+        ctx.fillRect(xStart, barTop, Math.max(0, xEnd - xStart), barHeight);
       });
 
-      [0.6, 0.8].forEach(frac => {
-        const xMark = xScale.getPixelForValue(referencia * frac);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        xScale.getPixelForValue(0),
+        barTop,
+        Math.max(0, xScale.getPixelForValue(referencia) - xScale.getPixelForValue(0)),
+        barHeight
+      );
+
+      [
+        { frac: 0.6, label: "60%", color: "#d97706" },
+        { frac: 0.8, label: "80%", color: "#059669" }
+      ].forEach(m => {
+        const xMark = xScale.getPixelForValue(referencia * m.frac);
         ctx.beginPath();
-        ctx.moveTo(xMark, chartArea.top + 6);
-        ctx.lineTo(xMark, chartArea.bottom - 6);
-        ctx.strokeStyle = frac >= 0.8 ? "#059669" : "#d97706";
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([3, 3]);
+        ctx.moveTo(xMark, barTop - 5);
+        ctx.lineTo(xMark, barBottom + 5);
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
         ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = m.color;
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(m.label, xMark, barTop - 8);
       });
 
       const xTarget = xScale.getPixelForValue(referencia);
       ctx.beginPath();
-      ctx.moveTo(xTarget, chartArea.top + 4);
-      ctx.lineTo(xTarget, chartArea.bottom - 4);
+      ctx.moveTo(xTarget, barTop - 8);
+      ctx.lineTo(xTarget, barBottom + 8);
       ctx.strokeStyle = "#1e3a8a";
       ctx.lineWidth = 2.5;
       ctx.setLineDash([]);
       ctx.stroke();
 
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 11px sans-serif";
+      ctx.fillStyle = "#1e3a8a";
+      ctx.font = "bold 9px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(`Cumplimiento: ${pct}% (${actual}/${referencia})`, chartArea.right, chartArea.top - 2);
+      ctx.fillText("Meta", xTarget, barTop - 8);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "500 10px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Franjas: <60% base · 60–80% aceptable · 80–100% óptimo", chartArea.left, barBottom + 24);
+
       ctx.restore();
     }
   };
@@ -1063,13 +1105,13 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   return new Chart(canvasEl, {
     type: "bar",
     data: {
-      labels: ["Asistencia Efectiva"],
+      labels: ["Efectiva"],
       datasets: [
         {
           label: "Presentes efectivos",
           data: [actual],
-          backgroundColor: pct >= 80 ? "#16a34a" : (pct >= 60 ? "#0284c7" : "#f59e0b"),
-          borderRadius: 4,
+          backgroundColor: colorBarra,
+          borderRadius: 5,
           barThickness: 22
         }
       ]
@@ -1078,16 +1120,19 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       indexAxis: "y",
       responsive: true,
       maintainAspectRatio: false,
+      layout: {
+        padding: { top: 8, right: 8, left: 2, bottom: 4 }
+      },
       scales: {
         x: {
           beginAtZero: true,
           suggestedMax: referencia,
-          grid: { display: false },
-          ticks: { precision: 0, font: { size: 10 } }
+          grid: { color: "rgba(148, 163, 184, 0.16)" },
+          ticks: { precision: 0, font: { size: 10, weight: "600" }, color: "#475569" }
         },
         y: {
           grid: { display: false },
-          ticks: { font: { size: 10, weight: "bold" } }
+          ticks: { font: { size: 11, weight: "bold" }, color: "#1e293b" }
         }
       },
       plugins: {
@@ -1096,17 +1141,21 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
           position: "bottom",
           labels: {
             boxWidth: 10,
-            font: { size: 9 },
+            boxHeight: 10,
+            padding: 10,
+            font: { size: 10, weight: "600" },
             generateLabels: () => [
-              { text: `Efectiva (${actual})`, fillStyle: pct >= 80 ? "#16a34a" : (pct >= 60 ? "#0284c7" : "#f59e0b"), strokeStyle: "transparent" },
-              { text: `Umbral 60% / 80%`, fillStyle: "#d97706", strokeStyle: "transparent" },
+              { text: `Presentes (${actual})`, fillStyle: colorBarra, strokeStyle: "transparent" },
+              { text: "Umbral 60% / 80%", fillStyle: "#d97706", strokeStyle: "transparent" },
               { text: `Habilitados (${referencia})`, fillStyle: "#1e3a8a", strokeStyle: "transparent" }
             ]
           }
         },
         tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10,
           callbacks: {
-            label: () => `Efectiva: ${actual} de ${referencia} habilitados (${pct}%)`
+            label: () => `Asistencia efectiva: ${actual} de ${referencia} habilitados (${pct}%)`
           }
         }
       }
@@ -1210,7 +1259,6 @@ function renderDashboard() {
   const fecha = document.getElementById("filtro-fecha").value;
   const obra = document.getElementById("filtro-obra").value;
 
-  // 1) Datos filtrados para los KPIs y tarjeta bullet (respetan mes + viernes específico + obra)
   const asisKpi = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     const f = claveFecha(r.Fecha);
@@ -1272,7 +1320,6 @@ function renderDashboard() {
   if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
   if (elPromSem) elPromSem.textContent = cursoMetrics.promSemanas;
 
-  // 2) Datos del periodo (todo el mes seleccionado o todo el año) para las gráficas de líneas y barras
   const asisPeriodo = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
@@ -1328,7 +1375,6 @@ function renderDashboard() {
 
   const serieVan = claves.map(c => contarVanEnClave(c, groupKey, obra));
 
-  // Flechas en las 3 tarjetas superiores según el viernes elegido (o el último si está en "Todas las semanas")
   const claveObjetivo = (groupKey === "FECHA" && fecha !== "TODAS")
     ? fecha
     : (claves[claves.length - 1] || "");
@@ -1366,21 +1412,53 @@ function renderDashboard() {
   chartVarEvang = crearGraficoLineaReal("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieVan);
   chartVarTratados = crearGraficoLineaReal("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieVan);
 
-  const totalHabilitadosPeriodo = serieHabilitados.length > 0
-    ? serieHabilitados.reduce((a, b) => a + b, 0)
-    : (activos > 0 ? activos : totalReg);
-  const pctBullet = totalHabilitadosPeriodo > 0
-    ? Math.round((pres / totalHabilitadosPeriodo) * 100)
+  const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
+  const presBullet = esVistaPuntual
+    ? (seriePres[idxObjetivo] || 0)
+    : (seriePres.length > 0 ? Math.round(seriePres.reduce((a, b) => a + b, 0) / seriePres.length) : pres);
+
+  const habBullet = esVistaPuntual
+    ? (serieHabilitados[idxObjetivo] || activos || totalReg)
+    : (serieHabilitados.length > 0 ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length) : (activos || totalReg));
+
+  const pctBullet = habBullet > 0
+    ? Math.round((presBullet / habBullet) * 100)
     : pct;
+
+  const detalleBullet = esVistaPuntual
+    ? `${presBullet} de ${habBullet} habilitados`
+    : `Prom: ${presBullet} de ${habBullet} hab.`;
 
   const donaEmpty = document.getElementById("dona-empty-msg");
   if (chartDona) chartDona.destroy();
-  if (pres > 0 || totalHabilitadosPeriodo > 0 || just > 0 || inj > 0 || vis > 0) {
+  if (presBullet > 0 || habBullet > 0 || just > 0 || inj > 0 || vis > 0) {
     if (donaEmpty) donaEmpty.classList.add("hidden");
-    chartDona = crearBulletAsistenciaEfectiva("chart-dona", null, pres, totalHabilitadosPeriodo, pctBullet);
+    chartDona = crearBulletAsistenciaEfectiva("chart-dona", null, presBullet, habBullet, pctBullet, detalleBullet);
   } else if (donaEmpty) {
     donaEmpty.classList.remove("hidden");
   }
+
+  const valoresBarrasAsisPlugin = {
+    id: "valoresBarrasAsisPlugin",
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      const metaPres = chart.getDatasetMeta(1);
+      if (!metaPres || !metaPres.data) return;
+      ctx.save();
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      metaPres.data.forEach((bar, idx) => {
+        const val = seriePres[idx] || 0;
+        if (val > 0 && bar.height >= 16) {
+          const yMid = (bar.base + bar.y) / 2;
+          ctx.fillText(String(val), bar.x, yMid);
+        }
+      });
+      ctx.restore();
+    }
+  };
 
   if (chartAsis) chartAsis.destroy();
   chartAsis = new Chart(document.getElementById("chart-asistencia"), {
@@ -1390,37 +1468,41 @@ function renderDashboard() {
       datasets: [
         {
           type: "line",
-          label: "% Asistencia Efectiva",
+          label: "% Efectiva",
           data: seriePctEfectiva,
           borderColor: "#0f172a",
           backgroundColor: "#0f172a",
-          borderWidth: 2.2,
+          borderWidth: 2,
           pointRadius: 3.5,
-          tension: 0.15,
+          pointHoverRadius: 5,
+          tension: 0.2,
           yAxisID: "y1",
           order: 0
         },
         {
           type: "bar",
-          label: "Presentes Efectivos",
+          label: "Presentes",
           data: seriePres,
           backgroundColor: "#16a34a",
+          borderRadius: 4,
           yAxisID: "y",
           order: 1
         },
         {
           type: "bar",
-          label: "F. Justificada",
+          label: "Justif.",
           data: serieJust,
           backgroundColor: "#f59e0b",
+          borderRadius: 4,
           yAxisID: "y",
           order: 2
         },
         {
           type: "bar",
-          label: "F. Injustificada",
+          label: "Injust.",
           data: serieInj,
           backgroundColor: "#dc2626",
+          borderRadius: 4,
           yAxisID: "y",
           order: 3
         }
@@ -1430,12 +1512,17 @@ function renderDashboard() {
       responsive: true,
       maintainAspectRatio: false,
       scales: {
-        x: { stacked: true },
+        x: {
+          stacked: true,
+          grid: { display: false },
+          ticks: { font: { size: 10, weight: "600" }, color: "#475569" }
+        },
         y: {
           stacked: true,
           beginAtZero: true,
           position: "left",
-          ticks: { precision: 0 }
+          grid: { color: "rgba(148, 163, 184, 0.16)" },
+          ticks: { precision: 0, font: { size: 10 }, color: "#475569" }
         },
         y1: {
           beginAtZero: true,
@@ -1444,24 +1531,69 @@ function renderDashboard() {
           position: "right",
           grid: { drawOnChartArea: false },
           ticks: {
+            font: { size: 10, weight: "600" },
+            color: "#0f172a",
             callback: (v) => `${v}%`
           }
         }
       },
       plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            boxWidth: 10,
+            boxHeight: 10,
+            padding: 10,
+            font: { size: 10, weight: "600" }
+          }
+        },
         tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10,
           callbacks: {
-            label: (ctx) => {
-              if (ctx.dataset.yAxisID === "y1") {
-                return `${ctx.dataset.label}: ${ctx.parsed.y}%`;
-              }
-              return `${ctx.dataset.label}: ${ctx.parsed.y}`;
-            }
+            label: (ctx) => ctx.dataset.yAxisID === "y1"
+              ? `${ctx.dataset.label}: ${ctx.parsed.y}%`
+              : `${ctx.dataset.label}: ${ctx.parsed.y}`
           }
         }
       }
-    }
+    },
+    plugins: [valoresBarrasAsisPlugin]
   });
+
+  const valoresBarrasEvangPlugin = {
+    id: "valoresBarrasEvangPlugin",
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+
+      const metaEv = chart.getDatasetMeta(0);
+      if (metaEv && metaEv.data) {
+        metaEv.data.forEach((bar, idx) => {
+          const val = serieEv[idx] || 0;
+          ctx.fillStyle = "#1d4ed8";
+          ctx.fillText(String(val), bar.x, bar.y - 3);
+        });
+      }
+
+      const metaTr = chart.getDatasetMeta(1);
+      if (metaTr && metaTr.data) {
+        metaTr.data.forEach((bar, idx) => {
+          const val = serieTr[idx] || 0;
+          ctx.fillStyle = "#c2410c";
+          ctx.fillText(String(val), bar.x, bar.y - 3);
+        });
+      }
+      ctx.restore();
+    }
+  };
+
+  const maxEv = Math.max(10, ...serieEv);
+  const maxTr = Math.max(50, ...serieTr);
 
   if (chartEvang) chartEvang.destroy();
   chartEvang = new Chart(document.getElementById("chart-evangelismo"), {
@@ -1469,11 +1601,66 @@ function renderDashboard() {
     data: {
       labels,
       datasets: [
-        { label: "Evangelizados", data: serieEv, backgroundColor: "#2563eb" },
-        { label: "Tratados Entregados", data: serieTr, backgroundColor: "#f97316" }
+        {
+          label: "Evangelizados",
+          data: serieEv,
+          backgroundColor: "#2563eb",
+          borderRadius: 5,
+          yAxisID: "yEv"
+        },
+        {
+          label: "Tratados",
+          data: serieTr,
+          backgroundColor: "#f97316",
+          borderRadius: 5,
+          yAxisID: "yTr"
+        }
       ]
     },
-    options: { responsive: true, maintainAspectRatio: false }
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: {
+        padding: { top: 14 }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { font: { size: 10, weight: "600" }, color: "#475569" }
+        },
+        yEv: {
+          beginAtZero: true,
+          suggestedMax: Math.ceil(maxEv * 1.22),
+          position: "left",
+          grid: { color: "rgba(148, 163, 184, 0.16)" },
+          ticks: { precision: 0, font: { size: 10 }, color: "#1d4ed8" }
+        },
+        yTr: {
+          beginAtZero: true,
+          suggestedMax: Math.ceil(maxTr * 1.22),
+          position: "right",
+          grid: { drawOnChartArea: false },
+          ticks: { precision: 0, font: { size: 10 }, color: "#c2410c" }
+        }
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            boxWidth: 10,
+            boxHeight: 10,
+            padding: 10,
+            font: { size: 10, weight: "600" }
+          }
+        },
+        tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10
+        }
+      }
+    },
+    plugins: [valoresBarrasEvangPlugin]
   });
 }
 
