@@ -1522,27 +1522,77 @@ function calcularMetricasCursoPeriodo(mes, fecha, obra) {
   };
 }
 
-function aplicarFlechaTarjeta(flechaId, arr, idxObjetivo) {
+function aplicarFlechaDesdeDiferencia(flechaId, diff) {
   const flechaEl = document.getElementById(flechaId);
   if (!flechaEl) return;
 
-  if (!arr || arr.length === 0 || idxObjetivo <= 0 || idxObjetivo >= arr.length) {
+  if (typeof diff !== "number" || !Number.isFinite(diff) || diff === 0) {
     flechaEl.textContent = "";
     flechaEl.className = "text-2xl leading-none font-black select-none text-slate-400";
     return;
   }
 
-  const diff = arr[idxObjetivo] - arr[idxObjetivo - 1];
   if (diff > 0) {
     flechaEl.textContent = "▲";
     flechaEl.className = "text-2xl leading-none font-black select-none text-emerald-600";
-  } else if (diff < 0) {
+  } else {
     flechaEl.textContent = "▼";
     flechaEl.className = "text-2xl leading-none font-black select-none text-red-600";
-  } else {
-    flechaEl.textContent = "";
-    flechaEl.className = "text-2xl leading-none font-black select-none text-slate-400";
   }
+}
+
+function aplicarFlechaTarjeta(flechaId, arr, idxObjetivo) {
+  if (!arr || arr.length === 0 || idxObjetivo <= 0 || idxObjetivo >= arr.length) {
+    aplicarFlechaDesdeDiferencia(flechaId, 0);
+    return;
+  }
+  aplicarFlechaDesdeDiferencia(flechaId, arr[idxObjetivo] - arr[idxObjetivo - 1]);
+}
+
+function calcularAcumuladoMensualParaFlechas(mesSeleccionado, obra, matMap) {
+  if (!/^\d{4}-\d{2}$/.test(mesSeleccionado)) return null;
+
+  const mesesDisponibles = [...new Set([
+    ...DB.asistencia.map(r => mesClave(r.Anio_Mes, r.Fecha)),
+    ...DB.evangelismo.map(r => mesClave(r.Anio_Mes, r.Fecha))
+  ].filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
+
+  const idxActual = mesesDisponibles.indexOf(mesSeleccionado);
+  if (idxActual <= 0) return null;
+  const mesAnterior = mesesDisponibles[idxActual - 1];
+
+  const resumirMes = (mClave) => {
+    const asisM = DB.asistencia.filter(r => {
+      if (mesClave(r.Anio_Mes, r.Fecha) !== mClave) return false;
+      if (estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha))) return false;
+      if (obra === "TODAS") return true;
+      const obraOrigen = obtenerOrigenRegistroAsis(r, matMap);
+      const sedeEfectiva = obtenerSedeAsistenciaNormalizada(r);
+      return obraOrigen === obra || sedeEfectiva === obra;
+    });
+
+    const evangM = DB.evangelismo.filter(r => {
+      if (mesClave(r.Anio_Mes, r.Fecha) !== mClave) return false;
+      if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
+      return true;
+    });
+
+    const desgloseM = desglosarPresenciaEnRegistros(asisM, obra, matMap);
+    const presMes = obra === "TODAS" ? desgloseM.propios : desgloseM.totalEnCampo;
+    const evMes = evangM.reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0);
+    const trMes = evangM.reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0);
+
+    return { presMes, evMes, trMes };
+  };
+
+  const actual = resumirMes(mesSeleccionado);
+  const anterior = resumirMes(mesAnterior);
+
+  return {
+    diffPres: actual.presMes - anterior.presMes,
+    diffEv: actual.evMes - anterior.evMes,
+    diffTr: actual.trMes - anterior.trMes
+  };
 }
 
 function renderDashboard() {
@@ -1600,6 +1650,7 @@ function renderDashboard() {
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
   const esModoMesTotalAdalpe = (fecha === "TODAS" && obra === "TODAS");
+  const esModoMesObraEspecifica = (fecha === "TODAS" && obra !== "TODAS");
   const resumenMesAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
 
   const divisorHermanos = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
@@ -1612,6 +1663,18 @@ function renderDashboard() {
       if (resumenMesAdalpe.lineas.length > 0) {
         apoyoBadgeEl.innerHTML = resumenMesAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
         apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
+      } else {
+        apoyoBadgeEl.textContent = "";
+        apoyoBadgeEl.className = "hidden";
+      }
+    } else if (esModoMesObraEspecifica) {
+      const partesObraMes = [];
+      if (desgloseKpi.enVan > 0) partesObraMes.push(`+ ${desgloseKpi.enVan} Van Misionera`);
+      if (desgloseKpi.otraCongregacion > 0) partesObraMes.push(`+ ${desgloseKpi.otraCongregacion} congregación`);
+
+      if (partesObraMes.length > 0) {
+        apoyoBadgeEl.textContent = partesObraMes.join(" | ");
+        apoyoBadgeEl.className = "text-xs sm:text-sm font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg whitespace-nowrap";
       } else {
         apoyoBadgeEl.textContent = "";
         apoyoBadgeEl.className = "hidden";
@@ -1631,7 +1694,8 @@ function renderDashboard() {
     }
   }
 
-  const hayVanEnKpi = !esModoMesTotalAdalpe && (desgloseKpi.enVan > 0);
+  // En "Todas las semanas del periodo" (tanto Total ADALPE como obra específica) no se muestra "Van Misionera" en la 2da y 3ra tarjeta
+  const hayVanEnKpi = (fecha !== "TODAS") && (desgloseKpi.enVan > 0);
   renderizarEtiquetaVanMisionera("badge-van-evang", hayVanEnKpi, "blue");
   renderizarEtiquetaVanMisionera("badge-van-tratados", hayVanEnKpi, "orange");
 
@@ -1639,10 +1703,20 @@ function renderDashboard() {
     ? Math.round((presEfectivos / totalHermanosEnCampo) * 100)
     : pct;
 
+  const totalConFaltasObraMes = totalHermanosEnCampo + just + inj;
+  const pctObraMesConApoyo = totalConFaltasObraMes > 0
+    ? Math.round((totalHermanosEnCampo / totalConFaltasObraMes) * 100)
+    : pct;
+
   document.getElementById("kpi-presentes").textContent = presEfectivos;
-  document.getElementById("kpi-pct-asistencia").textContent = esModoMesTotalAdalpe
-    ? `Total en el mes ${totalHermanosEnCampo} | ${pctEnFuncionTotalMes}%`
-    : `${pct}%`;
+  if (esModoMesTotalAdalpe) {
+    document.getElementById("kpi-pct-asistencia").textContent = `Total en el mes ${totalHermanosEnCampo} | ${pctEnFuncionTotalMes}%`;
+  } else if (esModoMesObraEspecifica) {
+    document.getElementById("kpi-pct-asistencia").textContent = `Total en el mes ${totalHermanosEnCampo} | ${pctObraMesConApoyo}%`;
+  } else {
+    document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
+  }
+
   document.getElementById("kpi-evangelizados").textContent = totEvang;
   document.getElementById("kpi-tratados").textContent = totTrat;
   document.getElementById("kpi-just").textContent = just;
@@ -1722,9 +1796,22 @@ function renderDashboard() {
     : (claves[claves.length - 1] || "");
   const idxObjetivo = claveObjetivo ? claves.indexOf(claveObjetivo) : (claves.length - 1);
 
-  aplicarFlechaTarjeta("flecha-asistencia", seriePres, idxObjetivo);
-  aplicarFlechaTarjeta("flecha-evang", serieEv, idxObjetivo);
-  aplicarFlechaTarjeta("flecha-tratados", serieTr, idxObjetivo);
+  if (fecha === "TODAS" && /^\d{4}-\d{2}$/.test(mes)) {
+    const compMensual = calcularAcumuladoMensualParaFlechas(mes, obra, matMap);
+    if (compMensual) {
+      aplicarFlechaDesdeDiferencia("flecha-asistencia", compMensual.diffPres);
+      aplicarFlechaDesdeDiferencia("flecha-evang", compMensual.diffEv);
+      aplicarFlechaDesdeDiferencia("flecha-tratados", compMensual.diffTr);
+    } else {
+      aplicarFlechaDesdeDiferencia("flecha-asistencia", 0);
+      aplicarFlechaDesdeDiferencia("flecha-evang", 0);
+      aplicarFlechaDesdeDiferencia("flecha-tratados", 0);
+    }
+  } else {
+    aplicarFlechaTarjeta("flecha-asistencia", seriePres, idxObjetivo);
+    aplicarFlechaTarjeta("flecha-evang", serieEv, idxObjetivo);
+    aplicarFlechaTarjeta("flecha-tratados", serieTr, idxObjetivo);
+  }
 
   const calcularHabilitadosEnClave = (c) => {
     const fechaRef = groupKey === "FECHA"
