@@ -844,19 +844,47 @@ function obtenerVisitasPorObraYFecha(fechaIso, obraNombre) {
 
 function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr) {
   if (instanceRef) instanceRef.destroy();
+  const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
+  const avgVal = safeArr.length > 0
+    ? Number((safeArr.reduce((a, b) => a + b, 0) / safeArr.length).toFixed(1))
+    : 0;
+  const avgSeries = safeArr.map(() => avgVal);
+
+  const rgbaMap = {
+    "#f97316": "rgba(249, 115, 22, 0.16)",
+    "#2563eb": "rgba(37, 99, 235, 0.16)",
+    "#16a34a": "rgba(22, 163, 74, 0.16)"
+  };
+  const areaColor = rgbaMap[colorHex] || "rgba(37, 99, 235, 0.14)";
+
   return new Chart(document.getElementById(canvasId), {
     type: "line",
     data: {
       labels: labelsArr || [],
-      datasets: [{
-        label: labelText,
-        data: dataArr,
-        borderColor: colorHex,
-        backgroundColor: colorHex,
-        tension: 0.25,
-        borderWidth: 2,
-        pointRadius: 3.5
-      }]
+      datasets: [
+        {
+          label: labelText,
+          data: safeArr,
+          borderColor: colorHex,
+          backgroundColor: areaColor,
+          fill: true,
+          tension: 0.15,
+          borderWidth: 2.2,
+          pointRadius: 3.5,
+          pointBackgroundColor: colorHex
+        },
+        {
+          label: `Promedio (${avgVal})`,
+          data: avgSeries,
+          borderColor: "#64748b",
+          backgroundColor: "transparent",
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+          tension: 0
+        }
+      ]
     },
     options: {
       responsive: true,
@@ -865,14 +893,26 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
         y: { beginAtZero: true }
       },
       plugins: {
-        legend: { display: false },
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            boxWidth: 10,
+            boxHeight: 2,
+            padding: 8,
+            font: { size: 9 }
+          }
+        },
         tooltip: {
           callbacks: {
             label: (ctx) => {
+              if (ctx.datasetIndex === 1) {
+                return `Promedio periodo: ${avgVal}`;
+              }
               const idx = ctx.dataIndex;
               const val = ctx.parsed.y;
-              if (idx === 0) return `${labelText}: ${val}`;
-              const prev = dataArr[idx - 1];
+              if (idx === 0) return `${labelText}: ${val} (Prom: ${avgVal})`;
+              const prev = safeArr[idx - 1];
               const diff = val - prev;
               if (diff > 0) return `${labelText}: ${val} (▲ Subió +${diff})`;
               if (diff < 0) return `${labelText}: ${val} (▼ Bajó ${Math.abs(diff)})`;
@@ -882,6 +922,119 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
         }
       }
     }
+  });
+}
+
+function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habilitadosVal, pctCumplimiento) {
+  if (instanceRef) instanceRef.destroy();
+  const canvasEl = document.getElementById(canvasId);
+  if (!canvasEl) return null;
+
+  const actual = Math.max(0, Number(presentesVal) || 0);
+  const referencia = Math.max(actual, Number(habilitadosVal) || 0, 1);
+  const pct = Math.max(0, Math.min(100, Number(pctCumplimiento) || 0));
+
+  const bulletPlugin = {
+    id: "bulletThresholdPlugin_" + canvasId,
+    beforeDatasetsDraw(chart) {
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.x) return;
+      const xScale = scales.x;
+
+      const bands = [
+        { from: 0, to: 0.6, color: "rgba(241, 245, 249, 0.95)" },
+        { from: 0.6, to: 0.8, color: "rgba(226, 232, 240, 0.95)" },
+        { from: 0.8, to: 1.0, color: "rgba(209, 250, 229, 0.75)" }
+      ];
+
+      ctx.save();
+      bands.forEach(b => {
+        const xStart = xScale.getPixelForValue(referencia * b.from);
+        const xEnd = xScale.getPixelForValue(referencia * b.to);
+        ctx.fillStyle = b.color;
+        ctx.fillRect(xStart, chartArea.top + 8, Math.max(0, xEnd - xStart), Math.max(10, chartArea.bottom - chartArea.top - 16));
+      });
+
+      [0.6, 0.8].forEach(frac => {
+        const xMark = xScale.getPixelForValue(referencia * frac);
+        ctx.beginPath();
+        ctx.moveTo(xMark, chartArea.top + 6);
+        ctx.lineTo(xMark, chartArea.bottom - 6);
+        ctx.strokeStyle = frac >= 0.8 ? "#059669" : "#d97706";
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+      });
+
+      const xTarget = xScale.getPixelForValue(referencia);
+      ctx.beginPath();
+      ctx.moveTo(xTarget, chartArea.top + 4);
+      ctx.lineTo(xTarget, chartArea.bottom - 4);
+      ctx.strokeStyle = "#1e3a8a";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([]);
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`Cumplimiento: ${pct}% (${actual}/${referencia})`, chartArea.right, chartArea.top - 2);
+      ctx.restore();
+    }
+  };
+
+  return new Chart(canvasEl, {
+    type: "bar",
+    data: {
+      labels: ["Asistencia Efectiva"],
+      datasets: [
+        {
+          label: "Presentes efectivos",
+          data: [actual],
+          backgroundColor: pct >= 80 ? "#16a34a" : (pct >= 60 ? "#0284c7" : "#f59e0b"),
+          borderRadius: 4,
+          barThickness: 22
+        }
+      ]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          beginAtZero: true,
+          suggestedMax: referencia,
+          grid: { display: false },
+          ticks: { precision: 0, font: { size: 10 } }
+        },
+        y: {
+          grid: { display: false },
+          ticks: { font: { size: 10, weight: "bold" } }
+        }
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            boxWidth: 10,
+            font: { size: 9 },
+            generateLabels: () => [
+              { text: `Efectiva (${actual})`, fillStyle: pct >= 80 ? "#16a34a" : (pct >= 60 ? "#0284c7" : "#f59e0b"), strokeStyle: "transparent" },
+              { text: `Umbral 60% / 80%`, fillStyle: "#d97706", strokeStyle: "transparent" },
+              { text: `Habilitados (${referencia})`, fillStyle: "#1e3a8a", strokeStyle: "transparent" }
+            ]
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: () => `Efectiva: ${actual} de ${referencia} habilitados (${pct}%)`
+          }
+        }
+      }
+    },
+    plugins: [bulletPlugin]
   });
 }
 
@@ -1037,6 +1190,25 @@ function renderDashboard() {
     parsearCodigoAsistencia(r) === 0
   ).length);
 
+  const calcularHabilitadosEnClave = (c) => {
+    const fechaRef = groupKey === "FECHA"
+      ? c
+      : (DB.asistencia.filter(r => mesClave(r.Anio_Mes, r.Fecha) === c).map(r => claveFecha(r.Fecha)).sort().pop() || `${c}-28`);
+    return DB.matriculados.filter(m =>
+      (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra) &&
+      !estaInactivoEnFecha(m, fechaRef) &&
+      !estaBloqueadoEnFecha(m, fechaRef)
+    ).length;
+  };
+
+  const serieHabilitados = claves.map(calcularHabilitadosEnClave);
+  const seriePctEfectiva = claves.map((c, idx) => {
+    const hab = serieHabilitados[idx] || 0;
+    const pVal = seriePres[idx] || 0;
+    const base = hab > 0 ? hab : (pVal + (serieJust[idx] || 0) + (serieInj[idx] || 0));
+    return base > 0 ? Math.round((pVal / base) * 100) : 0;
+  });
+
   const serieEv = claves.map(c => DB.evangelismo
     .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
     .reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0));
@@ -1064,44 +1236,19 @@ function renderDashboard() {
   chartVarEvang = crearGraficoLineaReal("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels);
   chartVarHermanos = crearGraficoLineaReal("chart-var-hermanos", chartVarHermanos, "Hermanos Presentes", seriePres, "#16a34a", labels);
 
-  const totalDona = pres + just + inj + vis;
+  const totalHabilitadosPeriodo = serieHabilitados.length > 0
+    ? serieHabilitados.reduce((a, b) => a + b, 0)
+    : (activos > 0 ? activos : totalReg);
+  const pctBullet = totalHabilitadosPeriodo > 0
+    ? Math.round((pres / totalHabilitadosPeriodo) * 100)
+    : pct;
+
   const donaEmpty = document.getElementById("dona-empty-msg");
   if (chartDona) chartDona.destroy();
-  if (totalDona > 0) {
-    donaEmpty.classList.add("hidden");
-    chartDona = new Chart(document.getElementById("chart-dona"), {
-      type: "doughnut",
-      data: {
-        labels: ["Presentes", "Justificadas", "Injustificadas", "Visitas"],
-        datasets: [{ data: [pres, just, inj, vis], backgroundColor: ["#16a34a", "#f59e0b", "#dc2626", "#0284c7"] }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: {
-          padding: {
-            right: 4,
-            left: 2,
-            top: 0,
-            bottom: 0
-          }
-        },
-        plugins: {
-          legend: {
-            position: "top",
-            labels: {
-              boxWidth: 10,
-              boxHeight: 8,
-              padding: 8,
-              font: {
-                size: 9
-              }
-            }
-          }
-        }
-      }
-    });
-  } else {
+  if (pres > 0 || totalHabilitadosPeriodo > 0 || just > 0 || inj > 0 || vis > 0) {
+    if (donaEmpty) donaEmpty.classList.add("hidden");
+    chartDona = crearBulletAsistenciaEfectiva("chart-dona", null, pres, totalHabilitadosPeriodo, pctBullet);
+  } else if (donaEmpty) {
     donaEmpty.classList.remove("hidden");
   }
 
@@ -1111,12 +1258,79 @@ function renderDashboard() {
     data: {
       labels,
       datasets: [
-        { label: "Presentes", data: seriePres, backgroundColor: "#16a34a" },
-        { label: "F. Justificada", data: serieJust, backgroundColor: "#f59e0b" },
-        { label: "F. Injustificada", data: serieInj, backgroundColor: "#dc2626" }
+        {
+          type: "line",
+          label: "% Asistencia Efectiva",
+          data: seriePctEfectiva,
+          borderColor: "#0f172a",
+          backgroundColor: "#0f172a",
+          borderWidth: 2.2,
+          pointRadius: 3.5,
+          tension: 0.15,
+          yAxisID: "y1",
+          order: 0
+        },
+        {
+          type: "bar",
+          label: "Presentes Efectivos",
+          data: seriePres,
+          backgroundColor: "#16a34a",
+          yAxisID: "y",
+          order: 1
+        },
+        {
+          type: "bar",
+          label: "F. Justificada",
+          data: serieJust,
+          backgroundColor: "#f59e0b",
+          yAxisID: "y",
+          order: 2
+        },
+        {
+          type: "bar",
+          label: "F. Injustificada",
+          data: serieInj,
+          backgroundColor: "#dc2626",
+          yAxisID: "y",
+          order: 3
+        }
       ]
     },
-    options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          position: "left",
+          ticks: { precision: 0 }
+        },
+        y1: {
+          beginAtZero: true,
+          min: 0,
+          max: 100,
+          position: "right",
+          grid: { drawOnChartArea: false },
+          ticks: {
+            callback: (v) => `${v}%`
+          }
+        }
+      },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              if (ctx.dataset.yAxisID === "y1") {
+                return `${ctx.dataset.label}: ${ctx.parsed.y}%`;
+              }
+              return `${ctx.dataset.label}: ${ctx.parsed.y}`;
+            }
+          }
+        }
+      }
+    }
   });
 
   if (chartEvang) chartEvang.destroy();
