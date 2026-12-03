@@ -2178,7 +2178,6 @@ function renderResumenSemanal(fechaElegida) {
 
   const visitas = obtenerVisitasPorObraYFecha(fechaTarget, "TODAS");
   const matMap = construirMapaMatriculados();
-  const totalEnVan = presentes.filter(esRegistroPresenteEnVan).length;
 
   const detalleObras = OBRAS.map(obraCanon => {
     const enSede = presentes.filter(r => obtenerSedeAsistenciaNormalizada(r) === obraCanon);
@@ -2206,13 +2205,13 @@ function renderResumenSemanal(fechaElegida) {
     const partesDetalle = [];
     if (tieneRefuerzo) {
       partesDetalle.push(`${propios} propios`);
-      if (deOtraCong > 0) partesDetalle.push(`+ ${deOtraCong} congregación`);
-      if (enVanObra > 0) partesDetalle.push(`+ ${enVanObra} van`);
+      if (deOtraCong > 0) partesDetalle.push(`${deOtraCong} congregación`);
+      if (enVanObra > 0) partesDetalle.push(`${enVanObra} Van Misionera`);
     }
 
     const lineaTxt = tieneRefuerzo
-      ? `- ${etiquetaObra}: ${propios} (${partesDetalle.join(" • ")})`
-      : `- ${etiquetaObra}: ${propios}`;
+      ? `- ${etiquetaObra}: ${totalSede} (${partesDetalle.join(" | ")})`
+      : `- ${etiquetaObra}: ${totalSede}`;
 
     return {
       obraCanon,
@@ -2248,7 +2247,6 @@ Faltas: ${faltasTotal} (justificadas ${pad2(just)})
 ASISTENCIA EFECTIVA POR OBRA:
 ${detalleObras.map(d => d.lineaTxt).join("\n")}
 
-Total en Van: ${totalEnVan}
 Visitantes: ${pad2(visitas)}
 Tratados entregados: ${tratados}
 
@@ -2281,14 +2279,13 @@ Evangelizados congregaciones: ${pad2(evCong)}
         <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
           <div class="flex justify-between items-center">
             <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
-            <b>${pad2(d.propios)}</b>
+            <b>${pad2(d.totalSede)}</b>
           </div>
-          ${d.tieneRefuerzo ? `<p class="text-[10px] text-slate-500">${d.partesDetalle.join(" • ")}</p>` : ""}
+          ${d.tieneRefuerzo ? `<p class="text-[10px] text-slate-500">${d.partesDetalle.join(" | ")}</p>` : ""}
         </div>
       `).join("")}
     </div>
     <div class="border-t border-slate-200 pt-1.5 space-y-0.5">
-      <div class="flex justify-between text-indigo-800 font-bold"><span>Total en Van</span><span>${totalEnVan}</span></div>
       <div class="flex justify-between text-sky-700 font-semibold"><span>Visitantes</span><span>${pad2(visitas)}</span></div>
       <div class="flex justify-between font-bold text-orange-700"><span>Tratados entregados</span><span>${tratados}</span></div>
     </div>
