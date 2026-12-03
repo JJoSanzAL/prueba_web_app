@@ -985,37 +985,80 @@ function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") 
   el.className = cls;
 }
 
-function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoArr, labelsArr) {
+function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = colorHex;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 0.8;
+
+  // Carrocería compacta de van (ancho ~12px, alto ~6.5px)
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(-6, -3.5, 12, 5.5, 1.5);
+  } else {
+    ctx.rect(-6, -3.5, 12, 5.5);
+  }
+  ctx.fill();
+
+  // Ventana frontal clara
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(1.5, -2.5, 3, 2);
+
+  // Dos ruedas pequeñas
+  ctx.fillStyle = colorHex;
+  ctx.beginPath();
+  ctx.arc(-3.2, 2.5, 1.4, 0, Math.PI * 2);
+  ctx.arc(3.2, 2.5, 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr, congArr, labelsArr) {
   if (instanceRef) instanceRef.destroy();
   const safePropios = Array.isArray(propiosArr) ? propiosArr.map(v => Number(v) || 0) : [];
-  const safeApoyo = Array.isArray(apoyoArr) ? apoyoArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
+  const safeVan = Array.isArray(vanArr) ? vanArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
+  const safeCong = Array.isArray(congArr) ? congArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
 
   const avgPropios = safePropios.length > 0
     ? Number((safePropios.reduce((a, b) => a + b, 0) / safePropios.length).toFixed(1))
     : 0;
   const avgSeries = safePropios.map(() => avgPropios);
 
-  const maxVal = Math.max(0, ...safePropios, ...safeApoyo, avgPropios);
+  const maxVal = Math.max(0, ...safePropios, ...safeVan, ...safeCong, avgPropios);
   const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.25) : 5;
 
   const etiquetasPlugin = {
     id: "etiquetasHermanosApoyo_" + canvasId,
     afterDatasetsDraw(chart) {
       const { ctx } = chart;
-      const metaBarra = chart.getDatasetMeta(0);
-      const metaLinea = chart.getDatasetMeta(1);
+      const metaVan = chart.getDatasetMeta(0);
+      const metaCong = chart.getDatasetMeta(1);
+      const metaLinea = chart.getDatasetMeta(2);
 
       ctx.save();
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
 
-      if (metaBarra && metaBarra.data) {
-        metaBarra.data.forEach((bar, idx) => {
-          const ap = safeApoyo[idx] || 0;
-          if (ap > 0) {
+      if (metaVan && metaVan.data) {
+        metaVan.data.forEach((bar, idx) => {
+          const v = safeVan[idx] || 0;
+          if (v > 0) {
             ctx.fillStyle = "#0f766e";
             ctx.textBaseline = "bottom";
-            ctx.fillText(`+${ap}`, bar.x, bar.y - 3);
+            ctx.fillText(`+${v}`, bar.x, bar.y - 3);
+          }
+        });
+      }
+
+      if (metaCong && metaCong.data) {
+        metaCong.data.forEach((bar, idx) => {
+          const c = safeCong[idx] || 0;
+          if (c > 0) {
+            ctx.fillStyle = "#4338ca";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(`+${c}`, bar.x, bar.y - 3);
           }
         });
       }
@@ -1040,13 +1083,24 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoAr
       datasets: [
         {
           type: "bar",
-          label: "Apoyo (Van / Congregación)",
-          data: safeApoyo,
+          label: "Van",
+          data: safeVan,
           backgroundColor: "rgba(15, 118, 110, 0.28)",
           borderColor: "#0f766e",
           borderWidth: 1.2,
           borderRadius: 4,
-          barThickness: 16,
+          barThickness: 13,
+          order: 2
+        },
+        {
+          type: "bar",
+          label: "Congregación",
+          data: safeCong,
+          backgroundColor: "rgba(67, 56, 202, 0.24)",
+          borderColor: "#4338ca",
+          borderWidth: 1.2,
+          borderRadius: 4,
+          barThickness: 13,
           order: 2
         },
         {
@@ -1055,6 +1109,7 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoAr
           data: safePropios,
           borderColor: "#16a34a",
           backgroundColor: "rgba(22, 163, 74, 0.14)",
+          pointStyle: "circle",
           fill: true,
           tension: 0.15,
           borderWidth: 2.2,
@@ -1071,6 +1126,7 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoAr
           data: avgSeries,
           borderColor: "#64748b",
           backgroundColor: "transparent",
+          pointStyle: "line",
           borderDash: [5, 5],
           borderWidth: 1.5,
           pointRadius: 0,
@@ -1101,6 +1157,7 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoAr
           display: true,
           position: "bottom",
           labels: {
+            usePointStyle: true,
             boxWidth: 10,
             boxHeight: 10,
             padding: 8,
@@ -1110,13 +1167,15 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoAr
         tooltip: {
           callbacks: {
             label: (ctx) => {
-              if (ctx.datasetIndex === 2) return `Promedio periodo: ${avgPropios}`;
+              const lbl = String(ctx.dataset.label || "");
+              if (lbl.startsWith("Promedio")) return `Promedio periodo: ${avgPropios}`;
               const idx = ctx.dataIndex;
               const pr = safePropios[idx] || 0;
-              const ap = safeApoyo[idx] || 0;
-              if (ctx.datasetIndex === 0) {
-                return `Apoyo (Van / Congregación): ${ap} (Total en evangelismo: ${pr + ap})`;
-              }
+              const v = safeVan[idx] || 0;
+              const c = safeCong[idx] || 0;
+              const ap = v + c;
+              if (lbl === "Van") return `Van: +${v}`;
+              if (lbl === "Congregación") return `Congregación: +${c}`;
               if (idx === 0) return `Presentes efectivos: ${pr} (Apoyo: ${ap})`;
               const prev = safePropios[idx - 1];
               const diff = pr - prev;
@@ -1133,10 +1192,9 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoAr
   });
 }
 
-function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, apoyoArr, tieneVanArr) {
+function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, tieneVanArr) {
   if (instanceRef) instanceRef.destroy();
   const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
-  const safeApoyo = Array.isArray(apoyoArr) ? apoyoArr.map(v => Number(v) || 0) : safeArr.map(() => 0);
   const safeVanFlag = Array.isArray(tieneVanArr) ? tieneVanArr.map(Boolean) : safeArr.map(() => false);
 
   const avgVal = safeArr.length > 0
@@ -1144,39 +1202,25 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
     : 0;
   const avgSeries = safeArr.map(() => avgVal);
 
-  const hayApoyoEnPeriodo = safeApoyo.some(v => v > 0);
-  const maxVal = Math.max(0, ...safeArr, ...(hayApoyoEnPeriodo ? safeApoyo : []), avgVal);
-  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.22) : 5;
+  const maxVal = Math.max(0, ...safeArr, avgVal);
+  const hayAlgunaVan = safeVanFlag.some(Boolean);
+  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * (hayAlgunaVan ? 1.32 : 1.22)) : 5;
 
   const rgbaMap = {
     "#f97316": "rgba(249, 115, 22, 0.16)",
     "#2563eb": "rgba(37, 99, 235, 0.16)"
   };
   const areaColor = rgbaMap[colorHex] || "rgba(37, 99, 235, 0.14)";
-  const barColor = colorHex === "#f97316" ? "rgba(249, 115, 22, 0.24)" : "rgba(37, 99, 235, 0.22)";
-  const barBorder = colorHex === "#f97316" ? "#ea580c" : "#1d4ed8";
 
   const valoresSobrePuntosPlugin = {
     id: "valoresSobrePuntos_" + canvasId,
     afterDatasetsDraw(chart) {
       const { ctx, data } = chart;
       const metaLinea = chart.getDatasetMeta(0);
-      const metaBarra = chart.getDatasetMeta(1);
 
       ctx.save();
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
-
-      if (hayApoyoEnPeriodo && metaBarra && metaBarra.data) {
-        metaBarra.data.forEach((bar, idx) => {
-          const ap = safeApoyo[idx] || 0;
-          if (ap > 0) {
-            ctx.fillStyle = barBorder;
-            ctx.textBaseline = "bottom";
-            ctx.fillText(`+${ap}`, bar.x, bar.y - 3);
-          }
-        });
-      }
 
       if (metaLinea && metaLinea.data) {
         metaLinea.data.forEach((pt, idx) => {
@@ -1185,6 +1229,10 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
           ctx.fillStyle = colorHex;
           ctx.textBaseline = "bottom";
           ctx.fillText(String(val), pt.x, pt.y - 6);
+
+          if (safeVanFlag[idx]) {
+            dibujarMiniVanEnCanvas(ctx, pt.x, pt.y - 23, colorHex);
+          }
         });
       }
 
@@ -1199,6 +1247,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       data: safeArr,
       borderColor: colorHex,
       backgroundColor: areaColor,
+      pointStyle: "circle",
       fill: true,
       tension: 0.15,
       borderWidth: 2.2,
@@ -1215,6 +1264,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       data: avgSeries,
       borderColor: "#64748b",
       backgroundColor: "transparent",
+      pointStyle: "line",
       borderDash: [5, 5],
       borderWidth: 1.5,
       pointRadius: 0,
@@ -1224,22 +1274,8 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
     }
   ];
 
-  if (hayApoyoEnPeriodo) {
-    datasets.splice(1, 0, {
-      type: "bar",
-      label: "Apoyo",
-      data: safeApoyo,
-      backgroundColor: barColor,
-      borderColor: barBorder,
-      borderWidth: 1.2,
-      borderRadius: 4,
-      barThickness: 14,
-      order: 2
-    });
-  }
-
   return new Chart(document.getElementById(canvasId), {
-    type: hayApoyoEnPeriodo ? "bar" : "line",
+    type: "line",
     data: {
       labels: labelsArr || [],
       datasets
@@ -1248,7 +1284,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 16, right: 10, left: 4 }
+        padding: { top: hayAlgunaVan ? 24 : 16, right: 10, left: 4 }
       },
       scales: {
         y: {
@@ -1261,6 +1297,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
           display: true,
           position: "bottom",
           labels: {
+            usePointStyle: true,
             boxWidth: 10,
             boxHeight: 10,
             padding: 8,
@@ -1273,9 +1310,6 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
               const lbl = String(ctx.dataset.label || "");
               if (lbl.startsWith("Promedio")) return `Promedio periodo: ${avgVal}`;
               const idx = ctx.dataIndex;
-              if (lbl === "Apoyo") {
-                return `Apoyo (Van / Congregación): ${safeApoyo[idx] || 0}`;
-              }
               const val = safeArr[idx] || 0;
               const vanTag = safeVanFlag[idx] ? " • 🚐 Van Misionera" : "";
               if (idx === 0) return `${labelText}: ${val}${vanTag}`;
@@ -1694,7 +1728,6 @@ function renderDashboard() {
     }
   }
 
-  // En "Todas las semanas del periodo" (tanto Total ADALPE como obra específica) no se muestra "Van Misionera" en la 2da y 3ra tarjeta
   const hayVanEnKpi = (fecha !== "TODAS") && (desgloseKpi.enVan > 0);
   renderizarEtiquetaVanMisionera("badge-van-evang", hayVanEnKpi, "blue");
   renderizarEtiquetaVanMisionera("badge-van-tratados", hayVanEnKpi, "orange");
@@ -1766,7 +1799,8 @@ function renderDashboard() {
   });
 
   const seriePres = desglosesPorClave.map(d => d.propios);
-  const serieApoyo = desglosesPorClave.map(d => d.apoyoTotal);
+  const serieVan = desglosesPorClave.map(d => d.enVan);
+  const serieCong = desglosesPorClave.map(d => d.otraCongregacion);
   const serieTieneVan = desglosesPorClave.map(d => d.enVan > 0);
 
   const serieJust = claves.map(c => DB.asistencia.filter(r =>
@@ -1837,9 +1871,9 @@ function renderDashboard() {
   actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica, serieTieneVan);
   actualizarTextoLineaEstado("linea-estado-tratados", serieTr, "tratados", idxGrafica, serieTieneVan);
 
-  chartVarHermanos = crearGraficoHermanosConApoyo("chart-var-hermanos", chartVarHermanos, seriePres, serieApoyo, labels);
-  chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieApoyo, serieTieneVan);
-  chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieApoyo, serieTieneVan);
+  chartVarHermanos = crearGraficoHermanosConApoyo("chart-var-hermanos", chartVarHermanos, seriePres, serieVan, serieCong, labels);
+  chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan);
+  chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieTieneVan);
 
   const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
   const presBullet = esVistaPuntual
