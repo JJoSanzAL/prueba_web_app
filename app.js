@@ -874,6 +874,16 @@ function contarVanEnClave(clave, groupKey, obra) {
   }).length;
 }
 
+function esPresenteEnFiltroDashboard(reg, obraFiltro) {
+  if (!reg || parsearCodigoAsistencia(reg) !== 1) return false;
+  if (estaInactivoEnFecha(String(reg.ID_Hermano || "").trim(), claveFecha(reg.Fecha))) return false;
+  if (!obraFiltro || obraFiltro === "TODAS") return true;
+
+  const obraOrigen = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+  const sedeEfectiva = obtenerSedeAsistenciaNormalizada(reg);
+  return obraOrigen === obraFiltro || sedeEfectiva === obraFiltro;
+}
+
 function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, vanArr) {
   if (instanceRef) instanceRef.destroy();
   const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
@@ -893,9 +903,9 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
   };
   const areaColor = rgbaMap[colorHex] || "rgba(37, 99, 235, 0.14)";
 
-  const pointRadii = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 5.2 : 3.5));
+  const pointRadii = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 5.5 : 3.5));
   const pointBorderColors = safeArr.map((_, idx) => (safeVan[idx] > 0 ? "#0f172a" : colorHex));
-  const pointBorderWidths = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 2 : 1.5));
+  const pointBorderWidths = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 2.2 : 1.5));
 
   const valoresSobrePuntosPlugin = {
     id: "valoresSobrePuntos_" + canvasId,
@@ -912,9 +922,10 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
       meta.data.forEach((pt, idx) => {
         const val = data.datasets[0]?.data?.[idx];
         if (val === undefined || val === null) return;
-        const tieneVan = (safeVan[idx] || 0) > 0;
-        ctx.fillStyle = tieneVan ? "#0f172a" : colorHex;
-        ctx.fillText(String(val), pt.x, pt.y - 6);
+        const vanCant = safeVan[idx] || 0;
+        ctx.fillStyle = vanCant > 0 ? "#0f172a" : colorHex;
+        const etiqueta = vanCant > 0 ? `${val} (Van ${vanCant})` : String(val);
+        ctx.fillText(etiqueta, pt.x, pt.y - 6);
       });
       ctx.restore();
     }
@@ -956,7 +967,7 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 14, right: 8, left: 2 }
+        padding: { top: 14, right: 10, left: 4 }
       },
       scales: {
         y: {
@@ -984,7 +995,7 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
               const idx = ctx.dataIndex;
               const val = ctx.parsed.y;
               const vanCant = safeVan[idx] || 0;
-              const vanTag = vanCant > 0 ? `🚐 Van: ${vanCant} (Refuerzo)` : `Van: 0`;
+              const vanTag = vanCant > 0 ? `Van: ${vanCant} presentes en apoyo` : `Van: 0`;
 
               if (idx === 0) return [`${labelText}: ${val}`, vanTag];
               const prev = safeArr[idx - 1];
@@ -1264,8 +1275,10 @@ function renderDashboard() {
     const f = claveFecha(r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
     if (fecha !== "TODAS" && f !== fecha) return false;
-    if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
-    return true;
+    if (obra === "TODAS") return true;
+    const obraOrigen = normalizarObraTexto(r.Obra) || String(r.Obra || "").trim();
+    const sedeEfectiva = obtenerSedeAsistenciaNormalizada(r);
+    return obraOrigen === obra || sedeEfectiva === obra;
   });
 
   const evangKpi = DB.evangelismo.filter(r => {
@@ -1279,9 +1292,16 @@ function renderDashboard() {
 
   const asisKpiActivos = asisKpi.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
-  const pres = asisKpiActivos.filter(r => parsearCodigoAsistencia(r) === 1).length;
-  const just = asisKpiActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
-  const inj = asisKpiActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
+  // Presentes en la obra/filtro (incluye propios de la obra + hermanos de otra obra / Van que asistieron en esa sede)
+  const pres = asisKpiActivos.filter(r => esPresenteEnFiltroDashboard(r, obra)).length;
+
+  // Faltas corresponden a la obra de origen del hermano (los de Van en otra obra no se cuentan como falta de esa obra)
+  const asisOrigenObra = obra === "TODAS"
+    ? asisKpiActivos
+    : asisKpiActivos.filter(r => (normalizarObraTexto(r.Obra) || String(r.Obra || "").trim()) === obra);
+
+  const just = asisOrigenObra.filter(r => parsearCodigoAsistencia(r) === 2).length;
+  const inj = asisOrigenObra.filter(r => parsearCodigoAsistencia(r) === 0).length;
 
   const fechasKpi = [...new Set([
     ...asisKpi.map(r => claveFecha(r.Fecha)),
@@ -1298,6 +1318,7 @@ function renderDashboard() {
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
+  // Promedio de evangelizados entre la presencia real en el evangelismo (presentes efectivos incluyendo Van)
   const promEvangPorPresente = pres > 0 ? (totEvang / pres).toFixed(1) : "0.0";
   const promTratadosPorEvang = totEvang > 0 ? (totTrat / totEvang).toFixed(1) : "0.0";
 
@@ -1323,8 +1344,10 @@ function renderDashboard() {
   const asisPeriodo = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
-    if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
-    return true;
+    if (obra === "TODAS") return true;
+    const obraOrigen = normalizarObraTexto(r.Obra) || String(r.Obra || "").trim();
+    const sedeEfectiva = obtenerSedeAsistenciaNormalizada(r);
+    return obraOrigen === obra || sedeEfectiva === obra;
   });
 
   const evangPeriodo = DB.evangelismo.filter(r => {
@@ -1345,22 +1368,19 @@ function renderDashboard() {
   const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
 
   const seriePres = claves.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) &&
-    (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    parsearCodigoAsistencia(r) === 1
+    coincideClave(r, c) && esPresenteEnFiltroDashboard(r, obra)
   ).length);
 
   const serieJust = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
-    (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
+    (obra === "TODAS" || (normalizarObraTexto(r.Obra) || String(r.Obra || "").trim()) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     parsearCodigoAsistencia(r) === 2
   ).length);
 
   const serieInj = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
-    (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
+    (obra === "TODAS" || (normalizarObraTexto(r.Obra) || String(r.Obra || "").trim()) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     parsearCodigoAsistencia(r) === 0
   ).length);
@@ -1763,15 +1783,19 @@ function renderResumenSemanal(fechaElegida) {
       }
     });
 
+    const tieneRefuerzo = deOtraObraSinVan > 0 || enVanObra > 0;
     const etiquetaObra = obraCanon === "Los Olivos" ? "LO (Central)" : obraCanon;
-    const partesParentesis = [`${propios} propios`];
-    if (deOtraObraSinVan > 0) {
-      partesParentesis.push(`+ ${deOtraObraSinVan} de otra obra`);
+
+    const partesDetalle = [];
+    if (tieneRefuerzo) {
+      partesDetalle.push(`${propios} propios`);
+      if (deOtraObraSinVan > 0) partesDetalle.push(`+ ${deOtraObraSinVan} de otra obra`);
+      if (enVanObra > 0) partesDetalle.push(`Van: ${enVanObra}`);
     }
-    let lineaTxt = `- ${etiquetaObra}: ${efectivos} (${partesParentesis.join(" ")})`;
-    if (obraCanon !== "Los Olivos" && enVanObra > 0) {
-      lineaTxt += ` | Van: ${enVanObra}`;
-    }
+
+    const lineaTxt = tieneRefuerzo
+      ? `- ${etiquetaObra}: ${efectivos} (${partesDetalle.join(" • ")})`
+      : `- ${etiquetaObra}: ${efectivos}`;
 
     return {
       obraCanon,
@@ -1780,6 +1804,8 @@ function renderResumenSemanal(fechaElegida) {
       propios,
       deOtraObraSinVan,
       enVanObra,
+      tieneRefuerzo,
+      partesDetalle,
       lineaTxt
     };
   });
@@ -1834,20 +1860,15 @@ Evangelizados congregaciones: ${pad2(evCong)}
     <div class="flex justify-between text-red-700 font-bold"><span>Faltas</span><span>${pad2(faltasTotal)} (justificadas ${pad2(just)})</span></div>
     <div class="border-t border-slate-200 pt-1.5 space-y-1">
       <p class="text-[11px] font-extrabold text-slate-700 uppercase">Asistencia efectiva por obra:</p>
-      ${detalleObras.map(d => {
-        const subDetalle = [`${d.propios} propios`];
-        if (d.deOtraObraSinVan > 0) subDetalle.push(`+ ${d.deOtraObraSinVan} de otra obra`);
-        if (d.obraCanon !== "Los Olivos" && d.enVanObra > 0) subDetalle.push(`Van: ${d.enVanObra}`);
-        return `
-          <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
-            <div class="flex justify-between items-center">
-              <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
-              <b>${pad2(d.efectivos)}</b>
-            </div>
-            <p class="text-[10px] text-slate-500">${subDetalle.join(" • ")}</p>
+      ${detalleObras.map(d => `
+        <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
+            <b>${pad2(d.efectivos)}</b>
           </div>
-        `;
-      }).join("")}
+          ${d.tieneRefuerzo ? `<p class="text-[10px] text-slate-500">${d.partesDetalle.join(" • ")}</p>` : ""}
+        </div>
+      `).join("")}
     </div>
     <div class="border-t border-slate-200 pt-1.5 space-y-0.5">
       <div class="flex justify-between text-indigo-800 font-bold"><span>Total en Van</span><span>${totalEnVan}</span></div>
