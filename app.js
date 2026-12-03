@@ -861,97 +861,160 @@ function obtenerSedeAsistenciaNormalizada(reg) {
   return origenReg || sedeNorm || OBRAS[0];
 }
 
-function contarVanEnClave(clave, groupKey, obra) {
-  const coincide = (r) => (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === clave;
-  return DB.asistencia.filter(r => {
-    if (!coincide(r)) return false;
-    if (estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha))) return false;
-    if (!esRegistroPresenteEnVan(r)) return false;
-    if (obra && obra !== "TODAS") {
-      return obtenerSedeAsistenciaNormalizada(r) === obra;
+function construirMapaMatriculados() {
+  const map = new Map();
+  (DB.matriculados || []).forEach(m => {
+    const idKey = String(m.ID || m.ID_Hermano || "").trim();
+    if (idKey) map.set(idKey, m);
+  });
+  return map;
+}
+
+function obtenerOrigenRegistroAsis(reg, matMap) {
+  const idH = String(reg.ID_Hermano || reg.ID || "").trim();
+  const mat = matMap ? matMap.get(idH) : null;
+  const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
+  const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+  return origenMat || origenReg || "";
+}
+
+function desglosarPresenciaEnRegistros(regs, obraFiltro, matMap) {
+  let propios = 0;
+  let enVan = 0;
+  let otraCongregacion = 0;
+
+  regs.forEach(r => {
+    if (!r || parsearCodigoAsistencia(r) !== 1) return;
+    if (estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha))) return;
+
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    if (obraFiltro && obraFiltro !== "TODAS" && sedeEf !== obraFiltro) return;
+
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    const usaVan = esRegistroPresenteEnVan(r);
+
+    if (obraFiltro && obraFiltro !== "TODAS") {
+      if (origen === obraFiltro && !usaVan) {
+        propios += 1;
+      } else if (usaVan) {
+        enVan += 1;
+      } else {
+        otraCongregacion += 1;
+      }
+    } else {
+      if (usaVan) {
+        enVan += 1;
+      } else if (origen && sedeEf && origen !== sedeEf) {
+        otraCongregacion += 1;
+      } else {
+        propios += 1;
+      }
     }
-    return true;
-  }).length;
+  });
+
+  const apoyoTotal = enVan + otraCongregacion;
+  const totalEnCampo = propios + apoyoTotal;
+  return { propios, enVan, otraCongregacion, apoyoTotal, totalEnCampo };
 }
 
-function esPresenteEnFiltroDashboard(reg, obraFiltro) {
-  if (!reg || parsearCodigoAsistencia(reg) !== 1) return false;
-  if (estaInactivoEnFecha(String(reg.ID_Hermano || "").trim(), claveFecha(reg.Fecha))) return false;
-  if (!obraFiltro || obraFiltro === "TODAS") return true;
-
-  const obraOrigen = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
-  const sedeEfectiva = obtenerSedeAsistenciaNormalizada(reg);
-  return obraOrigen === obraFiltro || sedeEfectiva === obraFiltro;
+function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!tieneVan) {
+    el.textContent = "";
+    el.className = "hidden";
+    return;
+  }
+  const cls = varianteColor === "orange"
+    ? "text-[10px] font-extrabold tracking-wide uppercase px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 border border-orange-300 whitespace-nowrap"
+    : "text-[10px] font-extrabold tracking-wide uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-300 whitespace-nowrap";
+  el.textContent = "🚐 VAN MISIONERA";
+  el.className = cls;
 }
 
-function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, vanArr) {
+function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, apoyoArr, labelsArr) {
   if (instanceRef) instanceRef.destroy();
-  const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
-  const safeVan = Array.isArray(vanArr) ? vanArr.map(v => Number(v) || 0) : safeArr.map(() => 0);
+  const safePropios = Array.isArray(propiosArr) ? propiosArr.map(v => Number(v) || 0) : [];
+  const safeApoyo = Array.isArray(apoyoArr) ? apoyoArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
 
-  const avgVal = safeArr.length > 0
-    ? Number((safeArr.reduce((a, b) => a + b, 0) / safeArr.length).toFixed(1))
+  const avgPropios = safePropios.length > 0
+    ? Number((safePropios.reduce((a, b) => a + b, 0) / safePropios.length).toFixed(1))
     : 0;
-  const avgSeries = safeArr.map(() => avgVal);
-  const maxVal = Math.max(0, ...safeArr, avgVal);
-  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.18) : 5;
+  const avgSeries = safePropios.map(() => avgPropios);
 
-  const rgbaMap = {
-    "#f97316": "rgba(249, 115, 22, 0.16)",
-    "#2563eb": "rgba(37, 99, 235, 0.16)",
-    "#16a34a": "rgba(22, 163, 74, 0.16)"
-  };
-  const areaColor = rgbaMap[colorHex] || "rgba(37, 99, 235, 0.14)";
+  const maxVal = Math.max(0, ...safePropios, ...safeApoyo, avgPropios);
+  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.25) : 5;
 
-  const pointRadii = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 5.5 : 3.5));
-  const pointBorderColors = safeArr.map((_, idx) => (safeVan[idx] > 0 ? "#0f172a" : colorHex));
-  const pointBorderWidths = safeArr.map((_, idx) => (safeVan[idx] > 0 ? 2.2 : 1.5));
-
-  const valoresSobrePuntosPlugin = {
-    id: "valoresSobrePuntos_" + canvasId,
+  const etiquetasPlugin = {
+    id: "etiquetasHermanosApoyo_" + canvasId,
     afterDatasetsDraw(chart) {
-      const { ctx, data } = chart;
-      const meta = chart.getDatasetMeta(0);
-      if (!meta || !meta.data) return;
+      const { ctx } = chart;
+      const metaBarra = chart.getDatasetMeta(0);
+      const metaLinea = chart.getDatasetMeta(1);
 
       ctx.save();
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
-      ctx.textBaseline = "bottom";
 
-      meta.data.forEach((pt, idx) => {
-        const val = data.datasets[0]?.data?.[idx];
-        if (val === undefined || val === null) return;
-        const vanCant = safeVan[idx] || 0;
-        ctx.fillStyle = vanCant > 0 ? "#0f172a" : colorHex;
-        const etiqueta = vanCant > 0 ? `${val} (Van ${vanCant})` : String(val);
-        ctx.fillText(etiqueta, pt.x, pt.y - 6);
-      });
+      if (metaBarra && metaBarra.data) {
+        metaBarra.data.forEach((bar, idx) => {
+          const ap = safeApoyo[idx] || 0;
+          if (ap > 0) {
+            ctx.fillStyle = "#0f766e";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(`+${ap}`, bar.x, bar.y - 3);
+          }
+        });
+      }
+
+      if (metaLinea && metaLinea.data) {
+        metaLinea.data.forEach((pt, idx) => {
+          const pr = safePropios[idx] || 0;
+          ctx.fillStyle = "#15803d";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(String(pr), pt.x, pt.y - 6);
+        });
+      }
+
       ctx.restore();
     }
   };
 
   return new Chart(document.getElementById(canvasId), {
-    type: "line",
+    type: "bar",
     data: {
       labels: labelsArr || [],
       datasets: [
         {
-          label: labelText,
-          data: safeArr,
-          borderColor: colorHex,
-          backgroundColor: areaColor,
+          type: "bar",
+          label: "Apoyo (Van / Congregación)",
+          data: safeApoyo,
+          backgroundColor: "rgba(15, 118, 110, 0.28)",
+          borderColor: "#0f766e",
+          borderWidth: 1.2,
+          borderRadius: 4,
+          barThickness: 16,
+          order: 2
+        },
+        {
+          type: "line",
+          label: "Presentes efectivos",
+          data: safePropios,
+          borderColor: "#16a34a",
+          backgroundColor: "rgba(22, 163, 74, 0.14)",
           fill: true,
           tension: 0.15,
           borderWidth: 2.2,
-          pointRadius: pointRadii,
-          pointHoverRadius: 6.5,
-          pointBackgroundColor: colorHex,
-          pointBorderColor: pointBorderColors,
-          pointBorderWidth: pointBorderWidths
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          pointBackgroundColor: "#16a34a",
+          pointBorderColor: "#ffffff",
+          pointBorderWidth: 1.5,
+          order: 0
         },
         {
-          label: `Promedio (${avgVal})`,
+          type: "line",
+          label: `Promedio (${avgPropios})`,
           data: avgSeries,
           borderColor: "#64748b",
           backgroundColor: "transparent",
@@ -959,7 +1022,8 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
           borderWidth: 1.5,
           pointRadius: 0,
           fill: false,
-          tension: 0
+          tension: 0,
+          order: 1
         }
       ]
     },
@@ -967,7 +1031,171 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 14, right: 10, left: 4 }
+        padding: { top: 16, right: 10, left: 4 }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          suggestedMax,
+          ticks: { precision: 0, font: { size: 10 } }
+        },
+        x: {
+          ticks: { font: { size: 10 } }
+        }
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            boxWidth: 10,
+            boxHeight: 10,
+            padding: 8,
+            font: { size: 9 }
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              if (ctx.datasetIndex === 2) return `Promedio periodo: ${avgPropios}`;
+              const idx = ctx.dataIndex;
+              const pr = safePropios[idx] || 0;
+              const ap = safeApoyo[idx] || 0;
+              if (ctx.datasetIndex === 0) {
+                return `Apoyo (Van / Congregación): ${ap} (Total en evangelismo: ${pr + ap})`;
+              }
+              if (idx === 0) return `Presentes efectivos: ${pr} (Apoyo: ${ap})`;
+              const prev = safePropios[idx - 1];
+              const diff = pr - prev;
+              const trendTag = diff > 0
+                ? `▲ Subió +${diff} vs. anterior`
+                : (diff < 0 ? `▼ Bajó ${Math.abs(diff)} vs. anterior` : `Sin cambio vs. anterior`);
+              return `Presentes efectivos: ${pr} (${trendTag}) • Apoyo: ${ap}`;
+            }
+          }
+        }
+      }
+    },
+    plugins: [etiquetasPlugin]
+  });
+}
+
+function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, apoyoArr, tieneVanArr) {
+  if (instanceRef) instanceRef.destroy();
+  const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
+  const safeApoyo = Array.isArray(apoyoArr) ? apoyoArr.map(v => Number(v) || 0) : safeArr.map(() => 0);
+  const safeVanFlag = Array.isArray(tieneVanArr) ? tieneVanArr.map(Boolean) : safeArr.map(() => false);
+
+  const avgVal = safeArr.length > 0
+    ? Number((safeArr.reduce((a, b) => a + b, 0) / safeArr.length).toFixed(1))
+    : 0;
+  const avgSeries = safeArr.map(() => avgVal);
+
+  const hayApoyoEnPeriodo = safeApoyo.some(v => v > 0);
+  const maxVal = Math.max(0, ...safeArr, ...(hayApoyoEnPeriodo ? safeApoyo : []), avgVal);
+  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.22) : 5;
+
+  const rgbaMap = {
+    "#f97316": "rgba(249, 115, 22, 0.16)",
+    "#2563eb": "rgba(37, 99, 235, 0.16)"
+  };
+  const areaColor = rgbaMap[colorHex] || "rgba(37, 99, 235, 0.14)";
+  const barColor = colorHex === "#f97316" ? "rgba(249, 115, 22, 0.24)" : "rgba(37, 99, 235, 0.22)";
+  const barBorder = colorHex === "#f97316" ? "#ea580c" : "#1d4ed8";
+
+  const valoresSobrePuntosPlugin = {
+    id: "valoresSobrePuntos_" + canvasId,
+    afterDatasetsDraw(chart) {
+      const { ctx, data } = chart;
+      const metaLinea = chart.getDatasetMeta(0);
+      const metaBarra = chart.getDatasetMeta(1);
+
+      ctx.save();
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+
+      if (hayApoyoEnPeriodo && metaBarra && metaBarra.data) {
+        metaBarra.data.forEach((bar, idx) => {
+          const ap = safeApoyo[idx] || 0;
+          if (ap > 0) {
+            ctx.fillStyle = barBorder;
+            ctx.textBaseline = "bottom";
+            ctx.fillText(`+${ap}`, bar.x, bar.y - 3);
+          }
+        });
+      }
+
+      if (metaLinea && metaLinea.data) {
+        metaLinea.data.forEach((pt, idx) => {
+          const val = data.datasets[0]?.data?.[idx];
+          if (val === undefined || val === null) return;
+          ctx.fillStyle = colorHex;
+          ctx.textBaseline = "bottom";
+          ctx.fillText(String(val), pt.x, pt.y - 6);
+        });
+      }
+
+      ctx.restore();
+    }
+  };
+
+  const datasets = [
+    {
+      type: "line",
+      label: labelText,
+      data: safeArr,
+      borderColor: colorHex,
+      backgroundColor: areaColor,
+      fill: true,
+      tension: 0.15,
+      borderWidth: 2.2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      pointBackgroundColor: colorHex,
+      pointBorderColor: "#ffffff",
+      pointBorderWidth: 1.5,
+      order: 0
+    },
+    {
+      type: "line",
+      label: `Promedio (${avgVal})`,
+      data: avgSeries,
+      borderColor: "#64748b",
+      backgroundColor: "transparent",
+      borderDash: [5, 5],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+      tension: 0,
+      order: 1
+    }
+  ];
+
+  if (hayApoyoEnPeriodo) {
+    datasets.splice(1, 0, {
+      type: "bar",
+      label: "Apoyo",
+      data: safeApoyo,
+      backgroundColor: barColor,
+      borderColor: barBorder,
+      borderWidth: 1.2,
+      borderRadius: 4,
+      barThickness: 14,
+      order: 2
+    });
+  }
+
+  return new Chart(document.getElementById(canvasId), {
+    type: hayApoyoEnPeriodo ? "bar" : "line",
+    data: {
+      labels: labelsArr || [],
+      datasets
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: {
+        padding: { top: 16, right: 10, left: 4 }
       },
       scales: {
         y: {
@@ -981,7 +1209,7 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
           position: "bottom",
           labels: {
             boxWidth: 10,
-            boxHeight: 2,
+            boxHeight: 10,
             padding: 8,
             font: { size: 9 }
           }
@@ -989,21 +1217,21 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
         tooltip: {
           callbacks: {
             label: (ctx) => {
-              if (ctx.datasetIndex === 1) {
-                return `Promedio periodo: ${avgVal}`;
-              }
+              const lbl = String(ctx.dataset.label || "");
+              if (lbl.startsWith("Promedio")) return `Promedio periodo: ${avgVal}`;
               const idx = ctx.dataIndex;
-              const val = ctx.parsed.y;
-              const vanCant = safeVan[idx] || 0;
-              const vanTag = vanCant > 0 ? `Van: ${vanCant} presentes en apoyo` : `Van: 0`;
-
-              if (idx === 0) return [`${labelText}: ${val}`, vanTag];
+              if (lbl === "Apoyo") {
+                return `Apoyo (Van / Congregación): ${safeApoyo[idx] || 0}`;
+              }
+              const val = safeArr[idx] || 0;
+              const vanTag = safeVanFlag[idx] ? " • 🚐 Van Misionera" : "";
+              if (idx === 0) return `${labelText}: ${val}${vanTag}`;
               const prev = safeArr[idx - 1];
               const diff = val - prev;
               const trendTag = diff > 0
                 ? `▲ Subió +${diff} vs. anterior`
                 : (diff < 0 ? `▼ Bajó ${Math.abs(diff)} vs. anterior` : `Sin cambio vs. anterior`);
-              return [`${labelText}: ${val} (${trendTag})`, vanTag];
+              return `${labelText}: ${val} (${trendTag})${vanTag}`;
             }
           }
         }
@@ -1175,7 +1403,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   });
 }
 
-function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, vanArr) {
+function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, tieneVanArr) {
   const el = document.getElementById(elId);
   if (!el) return;
   if (!arr || arr.length === 0) {
@@ -1186,23 +1414,22 @@ function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, vanArr) {
     ? idxObjetivo
     : arr.length - 1;
 
-  const vanCant = Array.isArray(vanArr) ? (Number(vanArr[idx]) || 0) : 0;
-  const vanSufijo = vanCant > 0 ? ` • Van: ${vanCant}` : "";
+  const vanIcono = (Array.isArray(tieneVanArr) && tieneVanArr[idx]) ? " • 🚐" : "";
 
   if (idx === 0) {
-    el.textContent = `Actual: ${arr[idx]} ${unidad} (primer registro)${vanSufijo}`;
+    el.textContent = `Actual: ${arr[idx]} ${unidad} (primer registro)${vanIcono}`;
     el.className = "text-[11px] font-semibold text-slate-600 mb-2";
     return;
   }
   const diff = arr[idx] - arr[idx - 1];
   if (diff > 0) {
-    el.textContent = `▲ Subió +${diff} vs. anterior (Actual: ${arr[idx]})${vanSufijo}`;
+    el.textContent = `▲ Subió +${diff} vs. anterior (Actual: ${arr[idx]})${vanIcono}`;
     el.className = "text-[11px] font-bold text-emerald-700 mb-2";
   } else if (diff < 0) {
-    el.textContent = `▼ Bajó ${Math.abs(diff)} vs. anterior (Actual: ${arr[idx]})${vanSufijo}`;
+    el.textContent = `▼ Bajó ${Math.abs(diff)} vs. anterior (Actual: ${arr[idx]})${vanIcono}`;
     el.className = "text-[11px] font-bold text-red-700 mb-2";
   } else {
-    el.textContent = `Sin cambio vs. anterior (Actual: ${arr[idx]})${vanSufijo}`;
+    el.textContent = `Sin cambio vs. anterior (Actual: ${arr[idx]})${vanIcono}`;
     el.className = "text-[11px] font-semibold text-slate-600 mb-2";
   }
 }
@@ -1269,6 +1496,7 @@ function renderDashboard() {
   const mes = document.getElementById("filtro-mes").value;
   const fecha = document.getElementById("filtro-fecha").value;
   const obra = document.getElementById("filtro-obra").value;
+  const matMap = construirMapaMatriculados();
 
   const asisKpi = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
@@ -1276,7 +1504,7 @@ function renderDashboard() {
     if (mes !== "TODOS" && m !== mes) return false;
     if (fecha !== "TODAS" && f !== fecha) return false;
     if (obra === "TODAS") return true;
-    const obraOrigen = normalizarObraTexto(r.Obra) || String(r.Obra || "").trim();
+    const obraOrigen = obtenerOrigenRegistroAsis(r, matMap);
     const sedeEfectiva = obtenerSedeAsistenciaNormalizada(r);
     return obraOrigen === obra || sedeEfectiva === obra;
   });
@@ -1292,13 +1520,14 @@ function renderDashboard() {
 
   const asisKpiActivos = asisKpi.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
-  // Presentes en la obra/filtro (incluye propios de la obra + hermanos de otra obra / Van que asistieron en esa sede)
-  const pres = asisKpiActivos.filter(r => esPresenteEnFiltroDashboard(r, obra)).length;
+  // Presentes efectivos (matriculados propios) vs apoyo (Van / otra congregación)
+  const desgloseKpi = desglosarPresenciaEnRegistros(asisKpiActivos, obra, matMap);
+  const presEfectivos = desgloseKpi.propios;
+  const totalHermanosEnCampo = desgloseKpi.totalEnCampo;
 
-  // Faltas corresponden a la obra de origen del hermano (los de Van en otra obra no se cuentan como falta de esa obra)
   const asisOrigenObra = obra === "TODAS"
     ? asisKpiActivos
-    : asisKpiActivos.filter(r => (normalizarObraTexto(r.Obra) || String(r.Obra || "").trim()) === obra);
+    : asisKpiActivos.filter(r => obtenerOrigenRegistroAsis(r, matMap) === obra);
 
   const just = asisOrigenObra.filter(r => parsearCodigoAsistencia(r) === 2).length;
   const inj = asisOrigenObra.filter(r => parsearCodigoAsistencia(r) === 0).length;
@@ -1310,19 +1539,41 @@ function renderDashboard() {
 
   const vis = fechasKpi.reduce((acc, fIso) => acc + obtenerVisitasPorObraYFecha(fIso, obra), 0);
 
-  const totalReg = pres + just + inj;
-  const pct = totalReg > 0 ? Math.round((pres / totalReg) * 100) : 0;
+  const totalReg = presEfectivos + just + inj;
+  const pct = totalReg > 0 ? Math.round((presEfectivos / totalReg) * 100) : 0;
 
   const totEvang = evangKpi.reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
   const totTrat = evangKpi.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
-  // Promedio de evangelizados entre la presencia real en el evangelismo (presentes efectivos incluyendo Van)
-  const promEvangPorPresente = pres > 0 ? (totEvang / pres).toFixed(1) : "0.0";
-  const promTratadosPorEvang = totEvang > 0 ? (totTrat / totEvang).toFixed(1) : "0.0";
+  // Denominador del promedio: total de hermanos que estuvieron en el evangelismo (efectivos + apoyo de Van / congregación)
+  const divisorHermanos = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
+  const promEvangPorPresente = divisorHermanos > 0 ? (totEvang / divisorHermanos).toFixed(1) : "0.0";
+  const promTratadosPorHermano = divisorHermanos > 0 ? (totTrat / divisorHermanos).toFixed(1) : "0.0";
 
-  document.getElementById("kpi-presentes").textContent = pres;
+  // Etiquetas de refuerzo en tarjeta ASISTENCIA EFECTIVA: solo cuando hay Van o congregación
+  const partesApoyoTarjeta = [];
+  if (desgloseKpi.enVan > 0) partesApoyoTarjeta.push(`+ ${desgloseKpi.enVan} van`);
+  if (desgloseKpi.otraCongregacion > 0) partesApoyoTarjeta.push(`+ ${desgloseKpi.otraCongregacion} congregación`);
+
+  const apoyoBadgeEl = document.getElementById("kpi-apoyo-detalle");
+  if (apoyoBadgeEl) {
+    if (partesApoyoTarjeta.length > 0) {
+      apoyoBadgeEl.textContent = partesApoyoTarjeta.join(" ");
+      apoyoBadgeEl.className = "text-xs sm:text-sm font-extrabold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md whitespace-nowrap";
+    } else {
+      apoyoBadgeEl.textContent = "";
+      apoyoBadgeEl.className = "hidden";
+    }
+  }
+
+  // Etiquetas VAN MISIONERA en Evangelizados y Tratados cuando la Van estuvo en ese filtro
+  const hayVanEnKpi = desgloseKpi.enVan > 0;
+  renderizarEtiquetaVanMisionera("badge-van-evang", hayVanEnKpi, "blue");
+  renderizarEtiquetaVanMisionera("badge-van-tratados", hayVanEnKpi, "orange");
+
+  document.getElementById("kpi-presentes").textContent = presEfectivos;
   document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
   document.getElementById("kpi-evangelizados").textContent = totEvang;
   document.getElementById("kpi-tratados").textContent = totTrat;
@@ -1334,7 +1585,7 @@ function renderDashboard() {
   const elPromEvPres = document.getElementById("kpi-prom-evang-presente");
   const elPromTrEv = document.getElementById("kpi-prom-tratados-evang");
   if (elPromEvPres) elPromEvPres.textContent = promEvangPorPresente;
-  if (elPromTrEv) elPromTrEv.textContent = promTratadosPorEvang;
+  if (elPromTrEv) elPromTrEv.textContent = promTratadosPorHermano;
 
   const elCursoPer = document.getElementById("kpi-en-curso-periodo");
   const elPromSem = document.getElementById("kpi-prom-semanas-curso");
@@ -1345,7 +1596,7 @@ function renderDashboard() {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
     if (obra === "TODAS") return true;
-    const obraOrigen = normalizarObraTexto(r.Obra) || String(r.Obra || "").trim();
+    const obraOrigen = obtenerOrigenRegistroAsis(r, matMap);
     const sedeEfectiva = obtenerSedeAsistenciaNormalizada(r);
     return obraOrigen === obra || sedeEfectiva === obra;
   });
@@ -1367,20 +1618,25 @@ function renderDashboard() {
 
   const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
 
-  const seriePres = claves.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) && esPresenteEnFiltroDashboard(r, obra)
-  ).length);
+  const desglosesPorClave = claves.map(c => {
+    const regsClave = DB.asistencia.filter(r => coincideClave(r, c));
+    return desglosarPresenciaEnRegistros(regsClave, obra, matMap);
+  });
+
+  const seriePres = desglosesPorClave.map(d => d.propios);
+  const serieApoyo = desglosesPorClave.map(d => d.apoyoTotal);
+  const serieTieneVan = desglosesPorClave.map(d => d.enVan > 0);
 
   const serieJust = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
-    (obra === "TODAS" || (normalizarObraTexto(r.Obra) || String(r.Obra || "").trim()) === obra) &&
+    (obra === "TODAS" || obtenerOrigenRegistroAsis(r, matMap) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     parsearCodigoAsistencia(r) === 2
   ).length);
 
   const serieInj = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
-    (obra === "TODAS" || (normalizarObraTexto(r.Obra) || String(r.Obra || "").trim()) === obra) &&
+    (obra === "TODAS" || obtenerOrigenRegistroAsis(r, matMap) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     parsearCodigoAsistencia(r) === 0
   ).length);
@@ -1392,8 +1648,6 @@ function renderDashboard() {
   const serieTr = claves.map(c => DB.evangelismo
     .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
     .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
-
-  const serieVan = claves.map(c => contarVanEnClave(c, groupKey, obra));
 
   const claveObjetivo = (groupKey === "FECHA" && fecha !== "TODAS")
     ? fecha
@@ -1424,18 +1678,18 @@ function renderDashboard() {
   });
 
   const idxGrafica = idxObjetivo >= 0 ? idxObjetivo : (claves.length - 1);
-  actualizarTextoLineaEstado("linea-estado-hermanos", seriePres, "presentes", idxGrafica, serieVan);
-  actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica, serieVan);
-  actualizarTextoLineaEstado("linea-estado-tratados", serieTr, "tratados", idxGrafica, serieVan);
+  actualizarTextoLineaEstado("linea-estado-hermanos", seriePres, "presentes", idxGrafica, serieTieneVan);
+  actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica, serieTieneVan);
+  actualizarTextoLineaEstado("linea-estado-tratados", serieTr, "tratados", idxGrafica, serieTieneVan);
 
-  chartVarHermanos = crearGraficoLineaReal("chart-var-hermanos", chartVarHermanos, "Hermanos Presentes", seriePres, "#16a34a", labels, serieVan);
-  chartVarEvang = crearGraficoLineaReal("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieVan);
-  chartVarTratados = crearGraficoLineaReal("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieVan);
+  chartVarHermanos = crearGraficoHermanosConApoyo("chart-var-hermanos", chartVarHermanos, seriePres, serieApoyo, labels);
+  chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieApoyo, serieTieneVan);
+  chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieApoyo, serieTieneVan);
 
   const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
   const presBullet = esVistaPuntual
     ? (seriePres[idxObjetivo] || 0)
-    : (seriePres.length > 0 ? Math.round(seriePres.reduce((a, b) => a + b, 0) / seriePres.length) : pres);
+    : (seriePres.length > 0 ? Math.round(seriePres.reduce((a, b) => a + b, 0) / seriePres.length) : presEfectivos);
 
   const habBullet = esVistaPuntual
     ? (serieHabilitados[idxObjetivo] || activos || totalReg)
@@ -1734,75 +1988,49 @@ function renderResumenSemanal(fechaElegida) {
   const faltasTotal = just + injMarcadas + sinRegistrar;
 
   const visitas = obtenerVisitasPorObraYFecha(fechaTarget, "TODAS");
-
-  const matriculadosById = new Map();
-  (DB.matriculados || []).forEach(m => {
-    const idKey = String(m.ID || m.ID_Hermano || "").trim();
-    if (idKey) matriculadosById.set(idKey, m);
-  });
-
-  const obtenerObraOrigenPresente = (reg) => {
-    const idH = String(reg.ID_Hermano || reg.ID || "").trim();
-    const mat = matriculadosById.get(idH);
-    const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
-    const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
-    return origenMat || origenReg || "";
-  };
-
-  const obtenerSedeEfectivaPresente = (reg) => {
-    const sedeRaw = String(reg.Sede_Asistencia || reg.sede_asistencia || "").trim();
-    const sedeNorm = sedeRaw ? (normalizarObraTexto(sedeRaw) || sedeRaw) : "";
-    if (sedeNorm && OBRAS.includes(sedeNorm)) return sedeNorm;
-    const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
-    if (origenReg && OBRAS.includes(origenReg)) return origenReg;
-    const idH = String(reg.ID_Hermano || reg.ID || "").trim();
-    const mat = matriculadosById.get(idH);
-    const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
-    return origenMat || sedeNorm || origenReg || OBRAS[0];
-  };
-
+  const matMap = construirMapaMatriculados();
   const totalEnVan = presentes.filter(esRegistroPresenteEnVan).length;
 
   const detalleObras = OBRAS.map(obraCanon => {
-    const enSede = presentes.filter(r => obtenerSedeEfectivaPresente(r) === obraCanon);
-    const efectivos = enSede.length;
+    const enSede = presentes.filter(r => obtenerSedeAsistenciaNormalizada(r) === obraCanon);
+    const totalSede = enSede.length;
 
     let propios = 0;
-    let deOtraObraSinVan = 0;
+    let deOtraCong = 0;
     let enVanObra = 0;
 
     enSede.forEach(r => {
-      const origen = obtenerObraOrigenPresente(r);
+      const origen = obtenerOrigenRegistroAsis(r, matMap);
       const usaVan = esRegistroPresenteEnVan(r);
-      if (origen === obraCanon) {
+      if (origen === obraCanon && !usaVan) {
         propios += 1;
       } else if (usaVan) {
         enVanObra += 1;
       } else {
-        deOtraObraSinVan += 1;
+        deOtraCong += 1;
       }
     });
 
-    const tieneRefuerzo = deOtraObraSinVan > 0 || enVanObra > 0;
+    const tieneRefuerzo = deOtraCong > 0 || enVanObra > 0;
     const etiquetaObra = obraCanon === "Los Olivos" ? "LO (Central)" : obraCanon;
 
     const partesDetalle = [];
     if (tieneRefuerzo) {
       partesDetalle.push(`${propios} propios`);
-      if (deOtraObraSinVan > 0) partesDetalle.push(`+ ${deOtraObraSinVan} de otra obra`);
-      if (enVanObra > 0) partesDetalle.push(`Van: ${enVanObra}`);
+      if (deOtraCong > 0) partesDetalle.push(`+ ${deOtraCong} congregación`);
+      if (enVanObra > 0) partesDetalle.push(`+ ${enVanObra} van`);
     }
 
     const lineaTxt = tieneRefuerzo
-      ? `- ${etiquetaObra}: ${efectivos} (${partesDetalle.join(" • ")})`
-      : `- ${etiquetaObra}: ${efectivos}`;
+      ? `- ${etiquetaObra}: ${propios} (${partesDetalle.join(" • ")})`
+      : `- ${etiquetaObra}: ${propios}`;
 
     return {
       obraCanon,
       etiquetaObra,
-      efectivos,
       propios,
-      deOtraObraSinVan,
+      totalSede,
+      deOtraCong,
       enVanObra,
       tieneRefuerzo,
       partesDetalle,
@@ -1864,7 +2092,7 @@ Evangelizados congregaciones: ${pad2(evCong)}
         <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
           <div class="flex justify-between items-center">
             <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
-            <b>${pad2(d.efectivos)}</b>
+            <b>${pad2(d.propios)}</b>
           </div>
           ${d.tieneRefuerzo ? `<p class="text-[10px] text-slate-500">${d.partesDetalle.join(" • ")}</p>` : ""}
         </div>
