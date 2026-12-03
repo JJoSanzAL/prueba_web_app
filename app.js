@@ -1347,8 +1347,8 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       if (!chartArea || !scales.x) return;
       const xScale = scales.x;
 
-      const barTop = chartArea.top + 38;
-      const barHeight = Math.min(46, Math.max(28, (chartArea.bottom - chartArea.top) * 0.26));
+      const barTop = chartArea.top + 36;
+      const barHeight = Math.min(48, Math.max(30, (chartArea.bottom - chartArea.top) * 0.28));
       const barBottom = barTop + barHeight;
 
       const bands = [
@@ -1362,12 +1362,12 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       ctx.fillStyle = "#0f172a";
       ctx.font = "800 15px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`${pct}%`, chartArea.left, chartArea.top + 13);
+      ctx.fillText(`${pct}%`, chartArea.left, chartArea.top + 14);
 
       ctx.fillStyle = "#475569";
       ctx.font = "600 11px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(subInfo, chartArea.right, chartArea.top + 13);
+      ctx.fillText(subInfo, chartArea.right, chartArea.top + 14);
 
       bands.forEach(b => {
         const xStart = xScale.getPixelForValue(referencia * b.from);
@@ -1386,8 +1386,8 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       );
 
       [
-        { frac: 0.6, label: "60%", color: "#d97706", align: "center", offsetX: 0 },
-        { frac: 0.8, label: "80%", color: "#059669", align: "center", offsetX: 0 }
+        { frac: 0.6, label: "60%", color: "#d97706" },
+        { frac: 0.8, label: "80%", color: "#059669" }
       ].forEach(m => {
         const xMark = xScale.getPixelForValue(referencia * m.frac);
         ctx.beginPath();
@@ -1401,8 +1401,8 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
         ctx.setLineDash([]);
         ctx.fillStyle = m.color;
         ctx.font = "bold 9px sans-serif";
-        ctx.textAlign = m.align;
-        ctx.fillText(m.label, xMark + m.offsetX, barTop - 9);
+        ctx.textAlign = "center";
+        ctx.fillText(m.label, xMark, barTop - 8);
       });
 
       const xTarget = xScale.getPixelForValue(referencia);
@@ -1417,7 +1417,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       ctx.fillStyle = "#1e3a8a";
       ctx.font = "bold 9px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText("Meta", xTarget, barTop - 9);
+      ctx.fillText("Meta", xTarget, barTop - 8);
 
       ctx.fillStyle = "#64748b";
       ctx.font = "500 10px sans-serif";
@@ -1472,8 +1472,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
             font: { size: 10, weight: "600" },
             generateLabels: () => [
               { text: `Presentes (${actual})`, fillStyle: colorBarra, strokeStyle: "transparent" },
-              { text: "Umbral 60%", fillStyle: "#d97706", strokeStyle: "transparent" },
-              { text: "Umbral 80%", fillStyle: "#059669", strokeStyle: "transparent" },
+              { text: "Umbral 60% / 80%", fillStyle: "#d97706", strokeStyle: "transparent" },
               { text: `Habilitados (${referencia})`, fillStyle: "#1e3a8a", strokeStyle: "transparent" }
             ]
           }
@@ -1885,22 +1884,14 @@ function renderDashboard() {
   chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan);
   chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieTieneVan);
 
-const serieBulletPresentes = obra === "TODAS"
-    ? desglosesPorClave.map(d => d.totalEnCampo)
-    : seriePres;
-
   const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
   const presBullet = esVistaPuntual
-    ? (serieBulletPresentes[idxObjetivo] || 0)
-    : (serieBulletPresentes.length > 0
-      ? Math.round(serieBulletPresentes.reduce((a, b) => a + b, 0) / serieBulletPresentes.length)
-      : (obra === "TODAS" ? totalHermanosEnCampo : presEfectivos));
+    ? (seriePres[idxObjetivo] || 0)
+    : (seriePres.length > 0 ? Math.round(seriePres.reduce((a, b) => a + b, 0) / seriePres.length) : presEfectivos);
 
   const habBullet = esVistaPuntual
     ? (serieHabilitados[idxObjetivo] || activos || totalReg)
-    : (serieHabilitados.length > 0
-      ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
-      : (activos || totalReg));
+    : (serieHabilitados.length > 0 ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length) : (activos || totalReg));
 
   const pctBullet = habBullet > 0
     ? Math.round((presBullet / habBullet) * 100)
