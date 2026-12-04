@@ -1020,7 +1020,12 @@ function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap) {
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.etiqueta.localeCompare(b.etiqueta))
     .map(item => {
       const fTxt = item.fecha ? ` (${fechaSlashDMA(item.fecha)})` : "";
-      return `+ ${item.cant} ${item.etiqueta}${fTxt}`;
+      return {
+        cant: item.cant,
+        etiqueta: item.etiqueta,
+        fechaTxt: fTxt,
+        texto: `+ ${item.cant} ${item.etiqueta}${fTxt}`
+      };
     });
 }
 
@@ -1774,14 +1779,8 @@ function renderDashboard() {
         apoyoBadgeEl.className = "hidden";
       }
     } else if (esModoMesObraEspecifica) {
-      const lineasObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap);
-      if (lineasObraMes.length > 0) {
-        apoyoBadgeEl.innerHTML = lineasObraMes.map(l => `<div>${l}</div>`).join("");
-        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
-      } else {
-        apoyoBadgeEl.textContent = "";
-        apoyoBadgeEl.className = "hidden";
-      }
+      apoyoBadgeEl.textContent = "";
+      apoyoBadgeEl.className = "hidden";
     } else {
       const partesApoyoTarjeta = [];
       if (desgloseKpi.enVan > 0) partesApoyoTarjeta.push(`+ ${desgloseKpi.enVan} Van Misionera`);
@@ -1935,21 +1934,83 @@ function renderDashboard() {
     ? Math.round((numeradorT1 / denominadorT1) * 100)
     : pct;
 
-  const cajaFraccionT1 = document.getElementById("kpi-resumen-fraccion-t1");
-  const numT1El = document.getElementById("kpi-t1-num");
-  const denT1El = document.getElementById("kpi-t1-den");
-  const pctDiagT1El = document.getElementById("kpi-t1-pct-diagrama");
+  const t1StdEl = document.getElementById("t1-layout-standard");
+  const t1FootStdEl = document.getElementById("t1-footer-standard");
+  const t1ObraMesEl = document.getElementById("t1-layout-obra-mes");
 
-  if (cajaFraccionT1 && numT1El && denT1El && pctDiagT1El) {
-    if (aplicaDiagramaFraccionT1) {
-      numT1El.textContent = numeradorT1;
-      denT1El.textContent = denominadorT1;
-      pctDiagT1El.textContent = `${pctDiagramaT1}%`;
-      cajaFraccionT1.classList.remove("hidden");
-      cajaFraccionT1.classList.add("flex");
-    } else {
-      cajaFraccionT1.classList.add("hidden");
-      cajaFraccionT1.classList.remove("flex");
+  if (esModoMesObraEspecifica && t1StdEl && t1FootStdEl && t1ObraMesEl) {
+    t1StdEl.classList.add("hidden");
+    t1FootStdEl.classList.add("hidden");
+    t1ObraMesEl.classList.remove("hidden");
+    t1ObraMesEl.classList.add("flex");
+
+    document.getElementById("kpi-presentes-om").textContent = presEfectivos;
+
+    const flechaStd = document.getElementById("flecha-asistencia");
+    const flechaOm = document.getElementById("flecha-asistencia-om");
+    if (flechaStd && flechaOm) {
+      flechaOm.textContent = flechaStd.textContent;
+      flechaOm.className = flechaStd.className;
+    }
+
+    const pctClamped = Math.max(0, Math.min(100, pctDiagramaT1));
+    const ringEl = document.getElementById("kpi-ring-om");
+    if (ringEl) {
+      const circunferencia = 2 * Math.PI * 34;
+      const offset = circunferencia * (1 - pctClamped / 100);
+      ringEl.setAttribute("stroke-dasharray", circunferencia.toFixed(2));
+      ringEl.setAttribute("stroke-dashoffset", offset.toFixed(2));
+    }
+
+    document.getElementById("kpi-pct-om").textContent = `${pctDiagramaT1}%`;
+    document.getElementById("kpi-frac-om").textContent = `${numeradorT1}/${denominadorT1}`;
+    document.getElementById("kpi-just-om").textContent = just;
+    document.getElementById("kpi-injust-om").textContent = inj;
+    document.getElementById("kpi-visitas-om").textContent = vis;
+
+    const detallesObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap);
+    const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
+    if (apoyoOmWrap) {
+      if (detallesObraMes.length > 0) {
+        apoyoOmWrap.innerHTML = detallesObraMes.map(item => `
+          <div class="whitespace-nowrap">
+            <span class="font-extrabold text-emerald-700">+ ${item.cant}</span>
+            <span class="font-bold text-slate-900 ml-1">${item.etiqueta}</span>
+            ${item.fechaTxt ? `<span class="font-medium text-slate-600">${item.fechaTxt}</span>` : ""}
+          </div>
+        `).join("");
+        apoyoOmWrap.classList.remove("hidden");
+        apoyoOmWrap.classList.add("flex");
+      } else {
+        apoyoOmWrap.innerHTML = "";
+        apoyoOmWrap.classList.add("hidden");
+        apoyoOmWrap.classList.remove("flex");
+      }
+    }
+  } else {
+    if (t1ObraMesEl) {
+      t1ObraMesEl.classList.add("hidden");
+      t1ObraMesEl.classList.remove("flex");
+    }
+    if (t1StdEl) t1StdEl.classList.remove("hidden");
+    if (t1FootStdEl) t1FootStdEl.classList.remove("hidden");
+
+    const cajaFraccionT1 = document.getElementById("kpi-resumen-fraccion-t1");
+    const numT1El = document.getElementById("kpi-t1-num");
+    const denT1El = document.getElementById("kpi-t1-den");
+    const pctDiagT1El = document.getElementById("kpi-t1-pct-diagrama");
+
+    if (cajaFraccionT1 && numT1El && denT1El && pctDiagT1El) {
+      if (aplicaDiagramaFraccionT1) {
+        numT1El.textContent = numeradorT1;
+        denT1El.textContent = denominadorT1;
+        pctDiagT1El.textContent = `${pctDiagramaT1}%`;
+        cajaFraccionT1.classList.remove("hidden");
+        cajaFraccionT1.classList.add("flex");
+      } else {
+        cajaFraccionT1.classList.add("hidden");
+        cajaFraccionT1.classList.remove("flex");
+      }
     }
   }
 
