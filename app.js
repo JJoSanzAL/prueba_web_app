@@ -1938,7 +1938,7 @@ function renderDashboard() {
   const t1FootStdEl = document.getElementById("t1-footer-standard");
   const t1ObraMesEl = document.getElementById("t1-layout-obra-mes");
 
-  if (esModoMesObraEspecifica && t1StdEl && t1FootStdEl && t1ObraMesEl) {
+if (esModoMesObraEspecifica && t1StdEl && t1FootStdEl && t1ObraMesEl) {
     t1StdEl.classList.add("hidden");
     t1FootStdEl.classList.add("hidden");
     t1ObraMesEl.classList.remove("hidden");
@@ -1987,6 +1987,7 @@ function renderDashboard() {
         apoyoOmWrap.classList.remove("flex");
       }
     }
+  }
   } else {
     if (t1ObraMesEl) {
       t1ObraMesEl.classList.add("hidden");
