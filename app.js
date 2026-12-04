@@ -1662,24 +1662,27 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
     afterDatasetsDraw(chart) {
       const { ctx, chartArea, scales } = chart;
       if (!chartArea || !scales.x || !scales.y) return;
+      const xScale = scales.x;
       const yCenter = scales.y.getPixelForValue(0);
-      const xVal = scales.x.getPixelForValue(actualReal);
+      const xStart = xScale.getPixelForValue(0);
+      const xEnd = xScale.getPixelForValue(actualReal);
+      const labelPct = `${pct}%`;
 
       ctx.save();
-      if (!Number.isNaN(xVal) && !Number.isNaN(yCenter)) {
-        const anchoBarraPx = Math.max(0, xVal - scales.x.getPixelForValue(0));
-        if (anchoBarraPx >= 36) {
+      if (!Number.isNaN(xEnd) && !Number.isNaN(yCenter)) {
+        const anchoBarraPx = Math.max(0, xEnd - xStart);
+        ctx.font = "800 11px sans-serif";
+        ctx.textBaseline = "middle";
+        const textW = ctx.measureText(labelPct).width;
+        if (anchoBarraPx >= textW + 14) {
           ctx.fillStyle = "#ffffff";
-          ctx.font = "800 11px sans-serif";
-          ctx.textAlign = "right";
-          ctx.textBaseline = "middle";
-          ctx.fillText(`${pct}%`, xVal - 7, yCenter);
+          ctx.textAlign = "center";
+          ctx.fillText(labelPct, xStart + anchoBarraPx / 2, yCenter);
         } else {
           ctx.fillStyle = colorBarra;
-          ctx.font = "800 11px sans-serif";
           ctx.textAlign = "left";
-          ctx.textBaseline = "middle";
-          ctx.fillText(`${pct}%`, xVal + 7, yCenter);
+          const xPos = Math.min(xEnd + 6, chartArea.right - textW - 2);
+          ctx.fillText(labelPct, xPos, yCenter);
         }
       }
       ctx.restore();
@@ -1886,6 +1889,11 @@ function calcularAcumuladoMensualParaFlechas(mesSeleccionado, obra, matMap) {
     diffTr: actual.trMes - anterior.trMes
   };
 }
+
+let presBullet = 0;
+let habBullet = 0;
+let pctBullet = 0;
+let detalleBullet = "";
 
 function renderDashboard() {
   const mes = document.getElementById("filtro-mes").value;
@@ -2259,7 +2267,7 @@ function renderDashboard() {
   const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
   const sumaBulletPeriodo = serieBulletPresentes.reduce((acc, v) => acc + (Number(v) || 0), 0);
 
-  const presBullet = esVistaPuntual
+  presBullet = esVistaPuntual
     ? (serieBulletPresentes[idxObjetivo] || 0)
     : (esTotalAdalpe
       ? (sumaBulletPeriodo > 0 ? sumaBulletPeriodo : totalHermanosEnCampo)
@@ -2267,7 +2275,7 @@ function renderDashboard() {
         ? Math.round(serieBulletPresentes.reduce((a, b) => a + b, 0) / serieBulletPresentes.length)
         : presEfectivos));
 
-  const habBullet = esVistaPuntual
+  habBullet = esVistaPuntual
     ? (serieHabilitados[idxObjetivo] || activos || totalReg)
     : (esTotalAdalpe
       ? (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : Math.max(presBullet, activos || totalReg))
@@ -2275,9 +2283,9 @@ function renderDashboard() {
         ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
         : (activos || totalReg)));
 
-  const pctBullet = habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct;
+  pctBullet = habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct;
 
-  const detalleBullet = esVistaPuntual
+  detalleBullet = esVistaPuntual
     ? `${presBullet} de ${habBullet} habilitados`
     : (esTotalAdalpe
       ? `Total: ${presBullet} de ${habBullet} hab.`
@@ -4119,13 +4127,18 @@ function renderizarGraficosCongregacionesVsCentral() {
     "rgba(30, 58, 138, 0.14)"
   );
 
+  const prevCtx = ultimoContextoGraficos || {};
   const matMapCtx = construirMapaMatriculados();
+  const labelsCtx = (labelsViernes && labelsViernes.length > 0) ? labelsViernes : (prevCtx.labels || []);
+  const seriePresCtx = (chartVarHermanos?.data?.datasets?.find(d => d.label === "Presentes efectivos")?.data) || prevCtx.seriePres || [];
+  const serieVanCtx = (chartVarHermanos?.data?.datasets?.find(d => d.label === "Van")?.data) || prevCtx.serieVan || [];
+  const serieCongCtx = (chartVarHermanos?.data?.datasets?.find(d => d.label === "Congregación")?.data) || prevCtx.serieCong || [];
   ultimoContextoGraficos = {
     mesSel,
-    labels: labelsViernes,
-    seriePres: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Presentes efectivos")?.data) || [],
-    serieVan: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Van")?.data) || [],
-    serieCong: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Congregación")?.data) || [],
+    labels: labelsCtx,
+    seriePres: seriePresCtx,
+    serieVan: serieVanCtx,
+    serieCong: serieCongCtx,
     congDetalleArr: fechasOrdenadas.map(fIso => {
       const obrasApoyo = new Set();
       (DB.asistencia || []).forEach(r => {
@@ -4151,8 +4164,8 @@ function renderizarGraficosCongregacionesVsCentral() {
         return sedeEf === obraSel || orig === obraSel;
       });
     }),
-    serieEv: (chartEvang?.data?.datasets?.find(d => d.label === "Evangelizados")?.data) || [],
-    serieTr: (chartEvang?.data?.datasets?.find(d => d.label === "Tratados")?.data) || [],
+    serieEv: (chartEvang?.data?.datasets?.find(d => d.label === "Evangelizados")?.data) || prevCtx.serieEv || [],
+    serieTr: (chartEvang?.data?.datasets?.find(d => d.label === "Tratados")?.data) || prevCtx.serieTr || [],
     serieJust: (chartAsis?.data?.datasets?.find(d => d.label === "Justif.")?.data) || [],
     serieInj: (chartAsis?.data?.datasets?.find(d => d.label === "Injust.")?.data) || [],
     seriePctEfectiva: (chartAsis?.data?.datasets?.find(d => d.label === "% Efectiva")?.data) || [],
