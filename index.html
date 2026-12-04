@@ -340,48 +340,27 @@
           </div>
         </div>
       </div>
+    </section>
 
-      <!-- FILA FINAL: COMPARATIVO EJECUTIVO CENTRAL VS. 4 CONGREGACIONES -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        <!-- Izquierda: Evangelizados en el mes -->
+      <!-- COMPARATIVO MENSUAL: CENTRAL (LÍNEA ACUMULADA) VS. 4 CONGREGACIONES (BARRAS APILADAS) -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
         <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col">
-          <div class="flex items-start justify-between gap-2 mb-2">
-            <div>
-              <h3 class="text-sm font-extrabold text-slate-800">Evangelizados en el mes</h3>
-              <p class="text-[11px] text-slate-500">Central (línea) vs. Congregaciones apiladas (NA, LH, SJL, Belaunde)</p>
-            </div>
-            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
-              Central vs. Obras
-            </span>
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Evangelizados en el mes</h3>
+            <p id="subtitulo-evang-mes-cong" class="text-[11px] text-slate-500">Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (acumulado mensual)</p>
           </div>
-          <div class="relative h-64 sm:h-72 flex-1">
-            <canvas id="chart-comp-evang-mes"></canvas>
-            <p
-              id="comp-evang-empty-msg"
-              class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 font-medium">
-              Sin datos registrados en este mes.
-            </p>
+          <div class="h-64 flex-1">
+            <canvas id="chart-evang-mes-cong"></canvas>
           </div>
         </div>
 
-        <!-- Derecha: Tratados entregados en el mes -->
         <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col">
-          <div class="flex items-start justify-between gap-2 mb-2">
-            <div>
-              <h3 class="text-sm font-extrabold text-slate-800">Tratados entregados en el mes</h3>
-              <p class="text-[11px] text-slate-500">Central (línea) vs. Congregaciones apiladas (NA, LH, SJL, Belaunde)</p>
-            </div>
-            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200 shrink-0">
-              Central vs. Obras
-            </span>
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Tratados entregados en el mes</h3>
+            <p id="subtitulo-tratados-mes-cong" class="text-[11px] text-slate-500">Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (acumulado mensual)</p>
           </div>
-          <div class="relative h-64 sm:h-72 flex-1">
-            <canvas id="chart-comp-trat-mes"></canvas>
-            <p
-              id="comp-trat-empty-msg"
-              class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 font-medium">
-              Sin datos registrados en este mes.
-            </p>
+          <div class="h-64 flex-1">
+            <canvas id="chart-tratados-mes-cong"></canvas>
           </div>
         </div>
       </div>
