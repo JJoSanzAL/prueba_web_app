@@ -4079,6 +4079,18 @@ function renderizarGraficosCongregacionesVsCentral() {
     "rgba(30, 58, 138, 0.14)"
   );
 
+  chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
+    "chart-tratados-mes-cong",
+    chartTratadosMesCong,
+    "Central (del día)",
+    labelsViernes,
+    tratadosCongSeries,
+    centralTratadosDia,
+    "#1e3a8a",
+    "rgba(30, 58, 138, 0.14)"
+  );
+
+  const matMapCtx = construirMapaMatriculados();
   ultimoContextoGraficos = {
     mesSel,
     labels: labelsViernes,
@@ -4090,7 +4102,7 @@ function renderizarGraficosCongregacionesVsCentral() {
       (DB.asistencia || []).forEach(r => {
         if (claveFecha(r.Fecha) !== fIso || parsearCodigoAsistencia(r) !== 1) return;
         const sedeEf = obtenerSedeAsistenciaNormalizada(r);
-        const orig = obtenerOrigenRegistroAsis(r, matMap);
+        const orig = obtenerOrigenRegistroAsis(r, matMapCtx);
         if (!esRegistroPresenteEnVan(r) && orig && sedeEf && orig !== sedeEf) {
           obrasApoyo.add(orig);
         }
@@ -4114,17 +4126,6 @@ function renderizarGraficosCongregacionesVsCentral() {
     centralEvangDia,
     centralTratadosDia
   };
-
-  chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
-    "chart-tratados-mes-cong",
-    chartTratadosMesCong,
-    "Central (del día)",
-    labelsViernes,
-    tratadosCongSeries,
-    centralTratadosDia,
-    "#1e3a8a",
-    "rgba(30, 58, 138, 0.14)"
-  );
 }
 
 
@@ -4169,10 +4170,30 @@ function abrirPopupGrafico(tipo) {
   bodyEl.innerHTML = "";
 
   if (!ultimoContextoGraficos) {
-    renderDashboard();
+    try { renderDashboard(); } catch (e) { console.error(e); }
   }
-  const dataRef = ultimoContextoGraficos;
-  if (!dataRef) return;
+  const dataRef = ultimoContextoGraficos || {
+    mesSel: document.getElementById("filtro-mes")?.value || "TODOS",
+    labels: [],
+    seriePres: [],
+    serieVan: [],
+    serieCong: [],
+    congDetalleArr: [],
+    serieTieneVan: [],
+    serieEv: [],
+    serieTr: [],
+    serieJust: [],
+    serieInj: [],
+    seriePctEfectiva: [],
+    presBullet: Number(document.getElementById("kpi-presentes")?.textContent) || 0,
+    habBullet: Number(document.getElementById("kpi-activos")?.textContent) || 1,
+    pctBullet: parseInt(document.getElementById("kpi-pct-asistencia")?.textContent, 10) || 0,
+    detalleBullet: document.getElementById("kpi-pct-asistencia")?.textContent || "",
+    evangCongSeries: { NA: [], LH: [], SJL: [], Belaunde: [] },
+    tratadosCongSeries: { NA: [], LH: [], SJL: [], Belaunde: [] },
+    centralEvangDia: [],
+    centralTratadosDia: []
+  };
 
   const {
     labels,
