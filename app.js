@@ -138,6 +138,12 @@ function fechaDMA(val) {
   return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : String(val || "");
 }
 
+function fechaSlashDMA(val) {
+  const iso = claveFecha(val);
+  const p = iso.split("-");
+  return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(val || "");
+}
+
 function calcularSemanasCurso(fechaInicioIso, fechaFinIso) {
   const ini = claveFecha(fechaInicioIso);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) return 0;
@@ -971,6 +977,53 @@ function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
   };
 }
 
+function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap) {
+  const eventos = [];
+
+  asisActivos.forEach(r => {
+    if (!r || parsearCodigoAsistencia(r) !== 1) return;
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    if (obraFiltro && obraFiltro !== "TODAS" && sedeEf !== obraFiltro) return;
+
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    const usaVan = esRegistroPresenteEnVan(r);
+    const fIso = claveFecha(r.Fecha) || "";
+
+    if (usaVan) {
+      eventos.push({
+        fecha: fIso,
+        etiqueta: "Van Misionera",
+        cant: 1
+      });
+    } else if (origen && sedeEf && origen !== sedeEf) {
+      eventos.push({
+        fecha: fIso,
+        etiqueta: origen,
+        cant: 1
+      });
+    }
+  });
+
+  const agrupado = new Map();
+  eventos.forEach(ev => {
+    const key = `${ev.fecha}__${ev.etiqueta}`;
+    const prev = agrupado.get(key) || {
+      fecha: ev.fecha,
+      etiqueta: ev.etiqueta,
+      cant: 0
+    };
+    prev.cant += ev.cant;
+    agrupado.set(key, prev);
+  });
+
+  return Array.from(agrupado.values())
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.etiqueta.localeCompare(b.etiqueta))
+    .map(item => {
+      const fTxt = item.fecha ? ` (${fechaSlashDMA(item.fecha)})` : "";
+      return `+ ${item.cant} ${item.etiqueta}${fTxt}`;
+    });
+}
+
 function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -1721,13 +1774,10 @@ function renderDashboard() {
         apoyoBadgeEl.className = "hidden";
       }
     } else if (esModoMesObraEspecifica) {
-      const partesObraMes = [];
-      if (desgloseKpi.enVan > 0) partesObraMes.push(`+ ${desgloseKpi.enVan} Van Misionera`);
-      if (desgloseKpi.otraCongregacion > 0) partesObraMes.push(`+ ${desgloseKpi.otraCongregacion} congregación`);
-
-      if (partesObraMes.length > 0) {
-        apoyoBadgeEl.textContent = partesObraMes.join(" | ");
-        apoyoBadgeEl.className = "text-xs sm:text-sm font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg whitespace-nowrap";
+      const lineasObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap);
+      if (lineasObraMes.length > 0) {
+        apoyoBadgeEl.innerHTML = lineasObraMes.map(l => `<div>${l}</div>`).join("");
+        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
       } else {
         apoyoBadgeEl.textContent = "";
         apoyoBadgeEl.className = "hidden";
@@ -1864,18 +1914,23 @@ function renderDashboard() {
     (fecha !== "TODAS" && obra === "TODAS") ||
     (fecha === "TODAS" && obra !== "TODAS");
 
-  const numeradorT1 = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
-
   const sumaHabilitadosPeriodo = serieHabilitados.reduce((acc, v) => acc + (Number(v) || 0), 0);
   const habSemanaActual = (idxObjetivo >= 0 && serieHabilitados[idxObjetivo] !== undefined)
     ? (Number(serieHabilitados[idxObjetivo]) || 0)
     : activos;
 
+  const numeradorT1 = esModoMesObraEspecifica
+    ? presEfectivos
+    : (totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos);
+
   const denominadorBase = (fecha !== "TODAS")
     ? (habSemanaActual || activos || numeradorT1)
     : (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : (activos || numeradorT1));
 
-  const denominadorT1 = Math.max(numeradorT1, denominadorBase);
+  const denominadorT1 = esModoMesObraEspecifica
+    ? (denominadorBase > 0 ? denominadorBase : Math.max(presEfectivos, totalReg))
+    : Math.max(numeradorT1, denominadorBase);
+
   const pctDiagramaT1 = denominadorT1 > 0
     ? Math.round((numeradorT1 / denominadorT1) * 100)
     : pct;
@@ -1952,9 +2007,12 @@ function renderDashboard() {
       ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
       : (activos || totalReg));
 
-  const pctBullet = habBullet > 0
-    ? Math.round((presBullet / habBullet) * 100)
-    : pct;
+  const sumaPresPeriodo = seriePres.reduce((acc, v) => acc + (Number(v) || 0), 0);
+  const pctBullet = esVistaPuntual
+    ? (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct)
+    : (sumaHabilitadosPeriodo > 0
+      ? Math.round((sumaPresPeriodo / sumaHabilitadosPeriodo) * 100)
+      : (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct));
 
   const detalleBullet = esVistaPuntual
     ? `${presBullet} de ${habBullet} habilitados`
