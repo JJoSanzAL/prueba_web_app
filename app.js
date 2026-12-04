@@ -1400,10 +1400,11 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   const canvasEl = document.getElementById(canvasId);
   if (!canvasEl) return null;
 
-  const actual = Math.max(0, Number(presentesVal) || 0);
-  const referencia = Math.max(actual, Number(habilitadosVal) || 0, 1);
+  const actualReal = Math.max(0, Number(presentesVal) || 0);
+  const referencia = Math.max(actualReal, Number(habilitadosVal) || 0, 1);
   const pct = Math.max(0, Math.min(100, Number(pctCumplimiento) || 0));
-  const subInfo = detalleResumen || `${actual} de ${referencia} habilitados`;
+  const valorEscalaPct = Number((referencia * (pct / 100)).toFixed(2));
+  const subInfo = detalleResumen || `${actualReal} de ${referencia} habilitados`;
 
   const colorBarra = pct >= 80 ? "#059669" : (pct >= 60 ? "#0284c7" : "#d97706");
 
@@ -1502,7 +1503,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       datasets: [
         {
           label: "Presentes efectivos",
-          data: [actual],
+          data: [valorEscalaPct],
           backgroundColor: colorBarra,
           borderRadius: 5,
           barThickness: 22
@@ -1538,7 +1539,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
             padding: 10,
             font: { size: 10, weight: "600" },
             generateLabels: () => [
-              { text: `Presentes (${actual})`, fillStyle: colorBarra, strokeStyle: "transparent" },
+              { text: `Presentes (${actualReal})`, fillStyle: colorBarra, strokeStyle: "transparent" },
               { text: "Umbral 60%", fillStyle: "#d97706", strokeStyle: "transparent" },
               { text: "Umbral 80%", fillStyle: "#059669", strokeStyle: "transparent" },
               { text: `Habilitados (${referencia})`, fillStyle: "#1e3a8a", strokeStyle: "transparent" }
@@ -1549,7 +1550,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
           backgroundColor: "#0f172a",
           padding: 10,
           callbacks: {
-            label: () => `Asistencia efectiva: ${actual} de ${referencia} habilitados (${pct}%)`
+            label: () => `Asistencia efectiva: ${pct}% (${subInfo})`
           }
         }
       }
