@@ -4023,6 +4023,30 @@ function renderizarGraficosCongregacionesVsCentral() {
     "rgba(30, 58, 138, 0.14)"
   );
 
+  ultimoContextoGraficos = {
+    mesSel,
+    labels: labelsViernes,
+    seriePres: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Presentes efectivos")?.data) || [],
+    serieVan: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Van")?.data) || [],
+    serieCong: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Congregación")?.data) || [],
+    serieTieneVan: fechasOrdenadas.map(fIso =>
+      (DB.asistencia || []).some(r => claveFecha(r.Fecha) === fIso && esRegistroPresenteEnVan(r))
+    ),
+    serieEv: (chartEvang?.data?.datasets?.find(d => d.label === "Evangelizados")?.data) || [],
+    serieTr: (chartEvang?.data?.datasets?.find(d => d.label === "Tratados")?.data) || [],
+    serieJust: (chartAsis?.data?.datasets?.find(d => d.label === "Justif.")?.data) || [],
+    serieInj: (chartAsis?.data?.datasets?.find(d => d.label === "Injust.")?.data) || [],
+    seriePctEfectiva: (chartAsis?.data?.datasets?.find(d => d.label === "% Efectiva")?.data) || [],
+    presBullet: Number(document.getElementById("kpi-presentes")?.textContent) || 0,
+    habBullet: Number(document.getElementById("kpi-activos")?.textContent) || 1,
+    pctBullet: parseInt(document.getElementById("kpi-pct-asistencia")?.textContent, 10) || 0,
+    detalleBullet: document.getElementById("kpi-pct-asistencia")?.textContent || "",
+    evangCongSeries,
+    tratadosCongSeries,
+    centralEvangDia,
+    centralTratadosDia
+  };
+
   chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
     "chart-tratados-mes-cong",
     chartTratadosMesCong,
@@ -4034,3 +4058,205 @@ function renderizarGraficosCongregacionesVsCentral() {
     "rgba(30, 58, 138, 0.14)"
   );
 }
+
+
+/* =========================================================
+   11. POP-UP AMPLIADO DE GRÁFICOS (CON GIRO EN CELULAR Y X)
+   ========================================================= */
+let ultimoContextoGraficos = null;
+let popupTipoActual = null;
+let popupChartInstances = [];
+
+function destruirChartsPopup() {
+  popupChartInstances.forEach(ch => {
+    try { ch.destroy(); } catch (e) {}
+  });
+  popupChartInstances = [];
+}
+
+function esDispositivoMovil() {
+  return window.matchMedia && window.matchMedia("(max-width: 767px)").matches;
+}
+
+function sincronizarOrientacionPopupMovil() {
+  const card = document.getElementById("grafico-popup-card");
+  if (!card) return;
+  if (esDispositivoMovil()) {
+    card.classList.add("auto-landscape-mobile");
+  } else {
+    card.classList.remove("auto-landscape-mobile");
+  }
+}
+
+function abrirPopupGrafico(tipo) {
+  popupTipoActual = tipo;
+  const backdrop = document.getElementById("grafico-popup-backdrop");
+  const tituloEl = document.getElementById("grafico-popup-titulo");
+  const subEl = document.getElementById("grafico-popup-subtitulo");
+  const bodyEl = document.getElementById("grafico-popup-body");
+  if (!backdrop || !bodyEl) return;
+
+  sincronizarOrientacionPopupMovil();
+  destruirChartsPopup();
+  bodyEl.innerHTML = "";
+
+  if (!ultimoContextoGraficos) {
+    renderDashboard();
+  }
+  const dataRef = ultimoContextoGraficos;
+  if (!dataRef) return;
+
+  const {
+    labels,
+    seriePres,
+    serieVan,
+    serieCong,
+    serieTieneVan,
+    serieEv,
+    serieTr,
+    serieJust,
+    serieInj,
+    seriePctEfectiva,
+    presBullet,
+    habBullet,
+    pctBullet,
+    detalleBullet,
+    evangCongSeries,
+    tratadosCongSeries,
+    centralEvangDia,
+    centralTratadosDia,
+    mesSel
+  } = dataRef;
+
+  if (tipo === "lineas_3") {
+    tituloEl.textContent = "Estadística de Líneas (Hermanos Presentes, Evangelizados y Tratados)";
+    subEl.textContent = "Vista ampliada • Evolución del periodo";
+    bodyEl.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 h-full min-h-[240px]">
+        <div class="p-2.5 sm:p-3 rounded-xl border border-emerald-200 bg-white flex flex-col min-h-[180px]">
+          <p class="text-xs font-bold text-emerald-800 mb-1">Hermanos Presentes</p>
+          <div class="relative flex-1 min-h-[140px]">
+            <canvas id="popup-chart-hermanos"></canvas>
+          </div>
+        </div>
+        <div class="p-2.5 sm:p-3 rounded-xl border border-blue-200 bg-white flex flex-col min-h-[180px]">
+          <p class="text-xs font-bold text-blue-800 mb-1">Evangelizados</p>
+          <div class="relative flex-1 min-h-[140px]">
+            <canvas id="popup-chart-evang"></canvas>
+          </div>
+        </div>
+        <div class="p-2.5 sm:p-3 rounded-xl border border-orange-200 bg-white flex flex-col min-h-[180px]">
+          <p class="text-xs font-bold text-orange-800 mb-1">Tratados Entregados</p>
+          <div class="relative flex-1 min-h-[140px]">
+            <canvas id="popup-chart-tratados"></canvas>
+          </div>
+        </div>
+      </div>
+    `;
+    popupChartInstances.push(
+      crearGraficoHermanosConApoyo("popup-chart-hermanos", null, seriePres, serieVan, serieCong, labels),
+      crearGraficoLineaConApoyo("popup-chart-evang", null, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan),
+      crearGraficoLineaConApoyo("popup-chart-tratados", null, "Tratados", serieTr, "#f97316", labels, serieTieneVan)
+    );
+  } else if (tipo === "asistencia") {
+    tituloEl.textContent = "Evolución de Asistencia";
+    subEl.textContent = "Composición por viernes y tasa efectiva (%)";
+    bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
+    const ch = new Chart(document.getElementById("popup-chart-single"), {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { type: "line", label: "% Efectiva", data: seriePctEfectiva, borderColor: "#0f172a", backgroundColor: "#0f172a", borderWidth: 2.2, pointRadius: 4, tension: 0.2, yAxisID: "y1", order: 0 },
+          { type: "bar", label: "Presentes", data: seriePres, backgroundColor: "#16a34a", borderRadius: 4, yAxisID: "y", order: 1 },
+          { type: "bar", label: "Justif.", data: serieJust, backgroundColor: "#f59e0b", borderRadius: 4, yAxisID: "y", order: 2 },
+          { type: "bar", label: "Injust.", data: serieInj, backgroundColor: "#dc2626", borderRadius: 4, yAxisID: "y", order: 3 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, position: "left", ticks: { precision: 0 } },
+          y1: { beginAtZero: true, min: 0, max: 100, position: "right", grid: { drawOnChartArea: false }, ticks: { callback: v => `${v}%` } }
+        },
+        plugins: { legend: { display: true, position: "bottom" } }
+      }
+    });
+    popupChartInstances.push(ch);
+  } else if (tipo === "evangelismo") {
+    tituloEl.textContent = "Evangelizados y Tratados";
+    subEl.textContent = "Comparativo por periodo con doble escala";
+    bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
+    const maxEv = Math.max(10, ...(serieEv || []));
+    const maxTr = Math.max(50, ...(serieTr || []));
+    const ch = new Chart(document.getElementById("popup-chart-single"), {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { label: "Evangelizados", data: serieEv, backgroundColor: "#2563eb", borderRadius: 5, yAxisID: "yEv" },
+          { label: "Tratados", data: serieTr, backgroundColor: "#f97316", borderRadius: 5, yAxisID: "yTr" }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { display: false } },
+          yEv: { beginAtZero: true, suggestedMax: Math.ceil(maxEv * 1.22), position: "left", ticks: { precision: 0, color: "#1d4ed8" } },
+          yTr: { beginAtZero: true, suggestedMax: Math.ceil(maxTr * 1.22), position: "right", grid: { drawOnChartArea: false }, ticks: { precision: 0, color: "#c2410c" } }
+        },
+        plugins: { legend: { display: true, position: "bottom" } }
+      }
+    });
+    popupChartInstances.push(ch);
+  } else if (tipo === "bullet") {
+    tituloEl.textContent = "Asistencia Efectiva (Bullet)";
+    subEl.textContent = "Avance frente a habilitados y umbrales 60% / 80%";
+    bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
+    popupChartInstances.push(
+      crearBulletAsistenciaEfectiva("popup-chart-single", null, presBullet, habBullet, pctBullet, detalleBullet)
+    );
+  } else if (tipo === "evang_mes_cong") {
+    tituloEl.textContent = "Evangelizados en el mes";
+    subEl.textContent = `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del día) • ${mesSel === "TODOS" ? "Todo el periodo" : mesSel}`;
+    bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
+    popupChartInstances.push(
+      crearGraficoCongregacionesVsCentral("popup-chart-single", null, "Central (del día)", labels, evangCongSeries, centralEvangDia, "#1e3a8a", "rgba(30, 58, 138, 0.14)")
+    );
+  } else if (tipo === "tratados_mes_cong") {
+    tituloEl.textContent = "Tratados entregados en el mes";
+    subEl.textContent = `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del día) • ${mesSel === "TODOS" ? "Todo el periodo" : mesSel}`;
+    bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
+    popupChartInstances.push(
+      crearGraficoCongregacionesVsCentral("popup-chart-single", null, "Central (del día)", labels, tratadosCongSeries, centralTratadosDia, "#1e3a8a", "rgba(30, 58, 138, 0.14)")
+    );
+  }
+
+  backdrop.classList.add("is-open");
+}
+
+function cerrarPopupGrafico() {
+  const backdrop = document.getElementById("grafico-popup-backdrop");
+  if (backdrop) backdrop.classList.remove("is-open");
+  popupTipoActual = null;
+  destruirChartsPopup();
+}
+
+window.addEventListener("resize", () => {
+  const backdrop = document.getElementById("grafico-popup-backdrop");
+  if (backdrop && backdrop.classList.contains("is-open") && popupTipoActual) {
+    abrirPopupGrafico(popupTipoActual);
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const backdrop = document.getElementById("grafico-popup-backdrop");
+    if (backdrop && backdrop.classList.contains("is-open")) {
+      cerrarPopupGrafico();
+    }
+  }
+});
