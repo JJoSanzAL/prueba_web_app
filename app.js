@@ -29,6 +29,7 @@ let pickersCandidatos = {};
 let panelAbiertoActual = null;
 let subtabMatriculadosActual = "activos";
 window.resumenCopiar = "";
+const vanSvgImageCache = {};
 
 function getUrlActiva() {
   return URL_SCRIPT_FIJA;
@@ -646,7 +647,7 @@ function enviarAccion(payload) {
     };
 
     const intentarJsonpAccion = () => {
-      const cbName = "adalpeSaveCb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+      const cbName = "adalpeSaveCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
       const script = document.createElement("script");
       const cleanup = () => {
         try { delete window[cbName]; } catch (e) {}
@@ -985,31 +986,42 @@ function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") 
   el.className = cls;
 }
 
+function obtenerImagenVanSvg(colorHex) {
+  const key = String(colorHex || "#2563eb").trim();
+  if (vanSvgImageCache[key]) return vanSvgImageCache[key];
+
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16">
+      <path d="M2.5 3.5h12.2c1.1 0 2.1.5 2.8 1.4l2.7 3.3c.5.6.8 1.3.8 2.1v1.7c0 .8-.7 1.5-1.5 1.5h-.9a2.6 2.6 0 0 0-5.2 0H9.6a2.6 2.6 0 0 0-5.2 0H3c-.8 0-1.5-.7-1.5-1.5V5c0-.8.7-1.5 1.5-1.5z" fill="${key}" stroke="#ffffff" stroke-width="1"/>
+      <rect x="3.5" y="5.2" width="3.4" height="2.7" rx="0.6" fill="#ffffff"/>
+      <rect x="7.8" y="5.2" width="3.4" height="2.7" rx="0.6" fill="#ffffff"/>
+      <path d="M12.2 5.2h2.3l2.2 2.7h-4.5z" fill="#ffffff"/>
+      <circle cx="7" cy="13.2" r="2.1" fill="#1e293b" stroke="#ffffff" stroke-width="0.9"/>
+      <circle cx="7" cy="13.2" r="0.7" fill="#ffffff"/>
+      <circle cx="16" cy="13.2" r="2.1" fill="#1e293b" stroke="#ffffff" stroke-width="0.9"/>
+      <circle cx="16" cy="13.2" r="0.7" fill="#ffffff"/>
+    </svg>
+  `.trim();
+
+  const img = new Image();
+  img.onload = () => {
+    try {
+      if (chartVarEvang) chartVarEvang.draw();
+      if (chartVarTratados) chartVarTratados.draw();
+    } catch (e) {}
+  };
+  img.src = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  vanSvgImageCache[key] = img;
+  return img;
+}
+
 function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.fillStyle = colorHex;
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 0.8;
-
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(-6, -3.5, 12, 5.5, 1.5);
-  } else {
-    ctx.rect(-6, -3.5, 12, 5.5);
+  const img = obtenerImagenVanSvg(colorHex);
+  const w = 22;
+  const h = 15;
+  if (img && img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
   }
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(1.5, -2.5, 3, 2);
-
-  ctx.fillStyle = colorHex;
-  ctx.beginPath();
-  ctx.arc(-3.2, 2.5, 1.4, 0, Math.PI * 2);
-  ctx.arc(3.2, 2.5, 1.4, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
 }
 
 function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr, congArr, labelsArr) {
@@ -1228,7 +1240,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
           ctx.fillText(String(val), pt.x, pt.y - 6);
 
           if (safeVanFlag[idx]) {
-            dibujarMiniVanEnCanvas(ctx, pt.x, pt.y - 23, colorHex);
+            dibujarMiniVanEnCanvas(ctx, pt.x, pt.y - 25, colorHex);
           }
         });
       }
@@ -1281,7 +1293,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: hayAlgunaVan ? 24 : 16, right: 10, left: 4 }
+        padding: { top: hayAlgunaVan ? 26 : 16, right: 10, left: 4 }
       },
       scales: {
         y: {
