@@ -3797,13 +3797,13 @@ async function anularMultaPolo(idMulta) {
   await enviarAccion({ action: "anularMultaPolo", id_multa: idMulta });
 }
 
-function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieLinea, labelsArr, seriesCong4, lineaCentralAcumArr, colorLineaHex, areaLineaRgba) {
+function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieLinea, labelsArr, seriesCong4, lineaCentralDiaArr, colorLineaHex, areaLineaRgba) {
   if (instanceRef) instanceRef.destroy();
   const canvasEl = document.getElementById(canvasId);
   if (!canvasEl) return null;
 
   const safeLabels = Array.isArray(labelsArr) ? labelsArr : [];
-  const safeCentral = Array.isArray(lineaCentralAcumArr) ? lineaCentralAcumArr.map(v => Number(v) || 0) : [];
+  const safeCentralDia = Array.isArray(lineaCentralDiaArr) ? lineaCentralDiaArr.map(v => Number(v) || 0) : [];
 
   const congDefs = [
     { key: "NA", label: "NA", color: "#0284c7" },
@@ -3821,7 +3821,7 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
     safeCongSeries.reduce((sum, s) => sum + (s.data[idx] || 0), 0)
   );
 
-  const maxVal = Math.max(0, ...totalesApilados, ...safeCentral);
+  const maxVal = Math.max(0, ...totalesApilados, ...safeCentralDia);
   const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.24) : 5;
 
   const etiquetasEjecutivasPlugin = {
@@ -3851,7 +3851,7 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
 
       if (metaCentral && metaCentral.data) {
         metaCentral.data.forEach((pt, idx) => {
-          const valC = safeCentral[idx] || 0;
+          const valC = safeCentralDia[idx] || 0;
           if (pt && !Number.isNaN(pt.x) && !Number.isNaN(pt.y)) {
             ctx.fillStyle = colorLineaHex;
             ctx.textBaseline = "bottom";
@@ -3878,7 +3878,7 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
     {
       type: "line",
       label: tituloSerieLinea,
-      data: safeCentral,
+      data: safeCentralDia,
       borderColor: colorLineaHex,
       backgroundColor: areaLineaRgba,
       fill: false,
@@ -3964,8 +3964,8 @@ function renderizarGraficosCongregacionesVsCentral() {
   const subEvEl = document.getElementById("subtitulo-evang-mes-cong");
   const subTrEl = document.getElementById("subtitulo-tratados-mes-cong");
   const textoPeriodo = mesSel === "TODOS"
-    ? "Todas las semanas del periodo (Central acumulado por mes)"
-    : `Mes ${mesSel} — todas las semanas (Central acumulado mensual)`;
+    ? "Todas las semanas del periodo (Central por día)"
+    : `Mes ${mesSel} — todas las semanas (Central por día)`;
   if (subEvEl) subEvEl.textContent = `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas · ${textoPeriodo}`;
   if (subTrEl) subTrEl.textContent = `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas · ${textoPeriodo}`;
 
@@ -3983,10 +3983,8 @@ function renderizarGraficosCongregacionesVsCentral() {
   const evangCongSeries = { NA: [], LH: [], SJL: [], Belaunde: [] };
   const tratadosCongSeries = { NA: [], LH: [], SJL: [], Belaunde: [] };
 
-  const centralEvangAcum = [];
-  const centralTratadosAcum = [];
-  let acumEvCentral = 0;
-  let acumTrCentral = 0;
+  const centralEvangDia = [];
+  const centralTratadosDia = [];
 
   fechasOrdenadas.forEach(fIso => {
     const regsFecha = registrosBase.filter(r => claveFecha(r.Fecha) === fIso);
@@ -4010,19 +4008,17 @@ function renderizarGraficosCongregacionesVsCentral() {
       .filter(r => mapObraCanon(r.Obra) === "Central")
       .reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
 
-    acumEvCentral += sumEvCentralFecha;
-    acumTrCentral += sumTrCentralFecha;
-    centralEvangAcum.push(acumEvCentral);
-    centralTratadosAcum.push(acumTrCentral);
+    centralEvangDia.push(sumEvCentralFecha);
+    centralTratadosDia.push(sumTrCentralFecha);
   });
 
   chartEvangMesCong = crearGraficoCongregacionesVsCentral(
     "chart-evang-mes-cong",
     chartEvangMesCong,
-    "Central (acum. mes)",
+    "Central (del día)",
     labelsViernes,
     evangCongSeries,
-    centralEvangAcum,
+    centralEvangDia,
     "#1e3a8a",
     "rgba(30, 58, 138, 0.14)"
   );
@@ -4030,10 +4026,10 @@ function renderizarGraficosCongregacionesVsCentral() {
   chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
     "chart-tratados-mes-cong",
     chartTratadosMesCong,
-    "Central (acum. mes)",
+    "Central (del día)",
     labelsViernes,
     tratadosCongSeries,
-    centralTratadosAcum,
+    centralTratadosDia,
     "#1e3a8a",
     "rgba(30, 58, 138, 0.14)"
   );
