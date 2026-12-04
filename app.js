@@ -2201,12 +2201,13 @@ function renderDashboard() {
     t1ObraMesEl.classList.remove("hidden");
     t1ObraMesEl.classList.add("flex");
 
+    const presentesPropiasSedesAdalpe = presEfectivos;
     const totalPresentesAdalpe = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
     const pctAdalpeAnillo = denominadorT1 > 0
       ? Math.round((totalPresentesAdalpe / denominadorT1) * 100)
       : pctEnFuncionTotalMes;
 
-    document.getElementById("kpi-presentes-om").textContent = totalPresentesAdalpe;
+    document.getElementById("kpi-presentes-om").textContent = presentesPropiasSedesAdalpe;
 
     const flechaStd = document.getElementById("flecha-asistencia");
     const flechaOm = document.getElementById("flecha-asistencia-om");
