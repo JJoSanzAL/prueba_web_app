@@ -2242,6 +2242,19 @@ function renderDashboard() {
       labels,
       datasets: [
         {
+          type: "line",
+          label: "% Efectiva",
+          data: seriePctEfectiva,
+          borderColor: "#0f172a",
+          backgroundColor: "#0f172a",
+          borderWidth: 2,
+          pointRadius: 3.5,
+          pointHoverRadius: 5,
+          tension: 0.2,
+          yAxisID: "y1",
+          order: 0
+        },
+        {
           type: "bar",
           label: "Presentes",
           data: seriePres,
@@ -2285,6 +2298,18 @@ function renderDashboard() {
           position: "left",
           grid: { color: "rgba(148, 163, 184, 0.16)" },
           ticks: { precision: 0, font: { size: 10 }, color: "#475569" }
+        },
+        y1: {
+          beginAtZero: true,
+          min: 0,
+          max: 100,
+          position: "right",
+          grid: { drawOnChartArea: false },
+          ticks: {
+            font: { size: 10, weight: "600" },
+            color: "#0f172a",
+            callback: (v) => `${v}%`
+          }
         }
       },
       plugins: {
@@ -2302,7 +2327,9 @@ function renderDashboard() {
           backgroundColor: "#0f172a",
           padding: 10,
           callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}`
+            label: (ctx) => ctx.dataset.yAxisID === "y1"
+              ? `${ctx.dataset.label}: ${ctx.parsed.y}%`
+              : `${ctx.dataset.label}: ${ctx.parsed.y}`
           }
         }
       }
@@ -2310,38 +2337,38 @@ function renderDashboard() {
     plugins: [valoresBarrasAsisPlugin]
   });
 
-  const valoresEvangTratPlugin = {
-    id: "valoresEvangTratPlugin",
+  const valoresBarrasEvangPlugin = {
+    id: "valoresBarrasEvangPlugin",
     afterDatasetsDraw(chart) {
       const { ctx } = chart;
       ctx.save();
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
 
-      const metaTr = chart.getDatasetMeta(0);
-      if (metaTr && metaTr.data) {
-        metaTr.data.forEach((bar, idx) => {
-          const val = serieTr[idx] || 0;
-          ctx.fillStyle = "#c2410c";
-          ctx.textBaseline = "bottom";
+      const metaEv = chart.getDatasetMeta(0);
+      if (metaEv && metaEv.data) {
+        metaEv.data.forEach((bar, idx) => {
+          const val = serieEv[idx] || 0;
+          ctx.fillStyle = "#1d4ed8";
           ctx.fillText(String(val), bar.x, bar.y - 3);
         });
       }
 
-      const metaEv = chart.getDatasetMeta(1);
-      if (metaEv && metaEv.data) {
-        metaEv.data.forEach((pt, idx) => {
-          const val = serieEv[idx] || 0;
-          ctx.fillStyle = "#1d4ed8";
-          ctx.textBaseline = "bottom";
-          ctx.fillText(String(val), pt.x, pt.y - 6);
+      const metaTr = chart.getDatasetMeta(1);
+      if (metaTr && metaTr.data) {
+        metaTr.data.forEach((bar, idx) => {
+          const val = serieTr[idx] || 0;
+          ctx.fillStyle = "#c2410c";
+          ctx.fillText(String(val), bar.x, bar.y - 3);
         });
       }
       ctx.restore();
     }
   };
 
-  const maxEscalaUnica = Math.max(20, ...serieTr, ...serieEv);
+  const maxEv = Math.max(10, ...serieEv);
+  const maxTr = Math.max(50, ...serieTr);
 
   if (chartEvang) chartEvang.destroy();
   chartEvang = new Chart(document.getElementById("chart-evangelismo"), {
@@ -2350,30 +2377,18 @@ function renderDashboard() {
       labels,
       datasets: [
         {
-          type: "bar",
+          label: "Evangelizados",
+          data: serieEv,
+          backgroundColor: "#2563eb",
+          borderRadius: 5,
+          yAxisID: "yEv"
+        },
+        {
           label: "Tratados",
           data: serieTr,
           backgroundColor: "#f97316",
           borderRadius: 5,
-          yAxisID: "y",
-          order: 2
-        },
-        {
-          type: "line",
-          label: "Evangelizados",
-          data: serieEv,
-          borderColor: "#2563eb",
-          backgroundColor: "#2563eb",
-          pointBackgroundColor: "#2563eb",
-          pointBorderColor: "#ffffff",
-          pointBorderWidth: 1.5,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          borderWidth: 2.2,
-          tension: 0.2,
-          fill: false,
-          yAxisID: "y",
-          order: 0
+          yAxisID: "yTr"
         }
       ]
     },
@@ -2388,12 +2403,19 @@ function renderDashboard() {
           grid: { display: false },
           ticks: { font: { size: 10, weight: "600" }, color: "#475569" }
         },
-        y: {
+        yEv: {
           beginAtZero: true,
-          suggestedMax: Math.ceil(maxEscalaUnica * 1.18),
+          suggestedMax: Math.ceil(maxEv * 1.22),
           position: "left",
           grid: { color: "rgba(148, 163, 184, 0.16)" },
-          ticks: { precision: 0, font: { size: 10 }, color: "#475569" }
+          ticks: { precision: 0, font: { size: 10 }, color: "#1d4ed8" }
+        },
+        yTr: {
+          beginAtZero: true,
+          suggestedMax: Math.ceil(maxTr * 1.22),
+          position: "right",
+          grid: { drawOnChartArea: false },
+          ticks: { precision: 0, font: { size: 10 }, color: "#c2410c" }
         }
       },
       plugins: {
@@ -2413,7 +2435,7 @@ function renderDashboard() {
         }
       }
     },
-    plugins: [valoresEvangTratPlugin]
+    plugins: [valoresBarrasEvangPlugin]
   });
 }
 
