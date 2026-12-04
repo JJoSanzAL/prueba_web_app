@@ -4138,9 +4138,17 @@ function renderizarGraficosCongregacionesVsCentral() {
       });
       return Array.from(obrasApoyo);
     }),
-    serieTieneVan: fechasOrdenadas.map(fIso =>
-      (DB.asistencia || []).some(r => claveFecha(r.Fecha) === fIso && esRegistroPresenteEnVan(r))
-    ),
+    serieTieneVan: fechasOrdenadas.map((fIso, idx) => {
+      const nVan = Number(serieVan[idx]) || 0;
+      if (nVan > 0) return true;
+      return (DB.asistencia || []).some(r => {
+        if (claveFecha(r.Fecha) !== fIso || !esRegistroPresenteEnVan(r)) return false;
+        if (!obra || obra === "TODAS") return true;
+        const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+        const orig = obtenerOrigenRegistroAsis(r, matMapCtx);
+        return sedeEf === obra || orig === obra;
+      });
+    }),
     serieEv: (chartEvang?.data?.datasets?.find(d => d.label === "Evangelizados")?.data) || [],
     serieTr: (chartEvang?.data?.datasets?.find(d => d.label === "Tratados")?.data) || [],
     serieJust: (chartAsis?.data?.datasets?.find(d => d.label === "Justif.")?.data) || [],
