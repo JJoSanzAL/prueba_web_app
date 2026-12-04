@@ -1570,18 +1570,19 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   const valorEscalaPct = Number((referencia * (pct / 100)).toFixed(2));
   const subInfo = detalleResumen || `${actualReal} de ${referencia} habilitados`;
 
-  const colorBarra = pct >= 80 ? "#059669" : (pct >= 60 ? "#0284c7" : "#d97706");
+  const colorBarra = pct >= 80 ? "#047857" : (pct >= 60 ? "#0369a1" : "#b45309");
 
   const bulletPlugin = {
-    id: "bulletExecutivePlugin_" + canvasId,
+    id: "bulletTraditionalPlugin_" + canvasId,
     beforeDatasetsDraw(chart) {
       const { ctx, chartArea, scales } = chart;
-      if (!chartArea || !scales.x) return;
+      if (!chartArea || !scales.x || !scales.y) return;
       const xScale = scales.x;
+      const yCenter = scales.y.getPixelForValue(0);
 
-      const barTop = chartArea.top + 38;
-      const barHeight = Math.min(46, Math.max(28, (chartArea.bottom - chartArea.top) * 0.26));
-      const barBottom = barTop + barHeight;
+      const bandHeight = Math.min(54, Math.max(36, (chartArea.bottom - chartArea.top) * 0.36));
+      const bandTop = Math.max(chartArea.top + 24, yCenter - bandHeight / 2);
+      const bandBottom = bandTop + bandHeight;
 
       const bands = [
         { from: 0.0, to: 0.6, color: "#f1f5f9" },
@@ -1592,39 +1593,40 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       ctx.save();
 
       ctx.fillStyle = "#0f172a";
-      ctx.font = "800 15px sans-serif";
+      ctx.font = "800 14px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`${pct}%`, chartArea.left, chartArea.top + 13);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`${pct}%`, chartArea.left, chartArea.top + 11);
 
       ctx.fillStyle = "#475569";
       ctx.font = "600 11px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(subInfo, chartArea.right, chartArea.top + 13);
+      ctx.fillText(subInfo, chartArea.right, chartArea.top + 11);
 
       bands.forEach(b => {
         const xStart = xScale.getPixelForValue(referencia * b.from);
         const xEnd = xScale.getPixelForValue(referencia * b.to);
         ctx.fillStyle = b.color;
-        ctx.fillRect(xStart, barTop, Math.max(0, xEnd - xStart), barHeight);
+        ctx.fillRect(xStart, bandTop, Math.max(0, xEnd - xStart), bandHeight);
       });
 
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 1;
       ctx.strokeRect(
         xScale.getPixelForValue(0),
-        barTop,
+        bandTop,
         Math.max(0, xScale.getPixelForValue(referencia) - xScale.getPixelForValue(0)),
-        barHeight
+        bandHeight
       );
 
       [
-        { frac: 0.6, label: "60%", color: "#d97706", align: "center", offsetX: 0 },
-        { frac: 0.8, label: "80%", color: "#059669", align: "center", offsetX: 0 }
+        { frac: 0.6, label: "60%", color: "#d97706" },
+        { frac: 0.8, label: "80%", color: "#059669" }
       ].forEach(m => {
         const xMark = xScale.getPixelForValue(referencia * m.frac);
         ctx.beginPath();
-        ctx.moveTo(xMark, barTop - 5);
-        ctx.lineTo(xMark, barBottom + 5);
+        ctx.moveTo(xMark, bandTop - 4);
+        ctx.lineTo(xMark, bandBottom + 4);
         ctx.strokeStyle = m.color;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
@@ -1633,14 +1635,14 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
         ctx.setLineDash([]);
         ctx.fillStyle = m.color;
         ctx.font = "bold 9px sans-serif";
-        ctx.textAlign = m.align;
-        ctx.fillText(m.label, xMark + m.offsetX, barTop - 9);
+        ctx.textAlign = "center";
+        ctx.fillText(m.label, xMark, bandTop - 7);
       });
 
       const xTarget = xScale.getPixelForValue(referencia);
       ctx.beginPath();
-      ctx.moveTo(xTarget, barTop - 8);
-      ctx.lineTo(xTarget, barBottom + 8);
+      ctx.moveTo(xTarget, bandTop - 6);
+      ctx.lineTo(xTarget, bandBottom + 6);
       ctx.strokeStyle = "#1e3a8a";
       ctx.lineWidth = 2.5;
       ctx.setLineDash([]);
@@ -1649,13 +1651,38 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       ctx.fillStyle = "#1e3a8a";
       ctx.font = "bold 9px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText("Meta", xTarget, barTop - 9);
+      ctx.fillText("Meta", xTarget, bandTop - 7);
 
       ctx.fillStyle = "#64748b";
       ctx.font = "500 10px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("Franjas: <60% base · 60–80% aceptable · 80–100% óptimo", chartArea.left, barBottom + 24);
+      ctx.fillText("Franjas: <60% base · 60–80% aceptable · 80–100% óptimo", chartArea.left, bandBottom + 18);
 
+      ctx.restore();
+    },
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.x || !scales.y) return;
+      const yCenter = scales.y.getPixelForValue(0);
+      const xVal = scales.x.getPixelForValue(valorEscalaPct);
+
+      ctx.save();
+      if (!Number.isNaN(xVal) && !Number.isNaN(yCenter)) {
+        const anchoBarraPx = Math.max(0, xVal - scales.x.getPixelForValue(0));
+        if (anchoBarraPx >= 36) {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "800 11px sans-serif";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${pct}%`, xVal - 7, yCenter);
+        } else {
+          ctx.fillStyle = colorBarra;
+          ctx.font = "800 11px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${pct}%`, xVal + 7, yCenter);
+        }
+      }
       ctx.restore();
     }
   };
@@ -1669,8 +1696,8 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
           label: "Presentes efectivos",
           data: [valorEscalaPct],
           backgroundColor: colorBarra,
-          borderRadius: 5,
-          barThickness: 22
+          borderRadius: 4,
+          barThickness: 18
         }
       ]
     },
@@ -1679,7 +1706,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 8, right: 8, left: 2, bottom: 4 }
+        padding: { top: 8, right: 34, left: 2, bottom: 6 }
       },
       scales: {
         x: {
@@ -1722,7 +1749,6 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
     plugins: [bulletPlugin]
   });
 }
-
 function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, tieneVanArr) {
   const el = document.getElementById(elId);
   if (!el) return;
