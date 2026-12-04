@@ -1567,7 +1567,6 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   const actualReal = Math.max(0, Number(presentesVal) || 0);
   const referencia = Math.max(actualReal, Number(habilitadosVal) || 0, 1);
   const pct = Math.max(0, Math.min(100, Number(pctCumplimiento) || 0));
-  const valorEscalaPct = Number((referencia * (pct / 100)).toFixed(2));
   const subInfo = detalleResumen || `${actualReal} de ${referencia} habilitados`;
 
   const colorBarra = pct >= 80 ? "#047857" : (pct >= 60 ? "#0369a1" : "#b45309");
@@ -1664,7 +1663,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       const { ctx, chartArea, scales } = chart;
       if (!chartArea || !scales.x || !scales.y) return;
       const yCenter = scales.y.getPixelForValue(0);
-      const xVal = scales.x.getPixelForValue(valorEscalaPct);
+      const xVal = scales.x.getPixelForValue(actualReal);
 
       ctx.save();
       if (!Number.isNaN(xVal) && !Number.isNaN(yCenter)) {
@@ -1694,7 +1693,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       datasets: [
         {
           label: "Presentes efectivos",
-          data: [valorEscalaPct],
+          data: [actualReal],
           backgroundColor: colorBarra,
           borderRadius: 4,
           barThickness: 18
@@ -2252,33 +2251,37 @@ function renderDashboard() {
   chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan);
   chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieTieneVan);
 
-  const serieBulletPresentes = obra === "TODAS"
+  const esTotalAdalpe = (obra === "TODAS");
+  const serieBulletPresentes = esTotalAdalpe
     ? desglosesPorClave.map(d => d.totalEnCampo)
     : seriePres;
 
   const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
+  const sumaBulletPeriodo = serieBulletPresentes.reduce((acc, v) => acc + (Number(v) || 0), 0);
+
   const presBullet = esVistaPuntual
     ? (serieBulletPresentes[idxObjetivo] || 0)
-    : (serieBulletPresentes.length > 0
-      ? Math.round(serieBulletPresentes.reduce((a, b) => a + b, 0) / serieBulletPresentes.length)
-      : (obra === "TODAS" ? totalHermanosEnCampo : presEfectivos));
+    : (esTotalAdalpe
+      ? (sumaBulletPeriodo > 0 ? sumaBulletPeriodo : totalHermanosEnCampo)
+      : (serieBulletPresentes.length > 0
+        ? Math.round(serieBulletPresentes.reduce((a, b) => a + b, 0) / serieBulletPresentes.length)
+        : presEfectivos));
 
   const habBullet = esVistaPuntual
     ? (serieHabilitados[idxObjetivo] || activos || totalReg)
-    : (serieHabilitados.length > 0
-      ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
-      : (activos || totalReg));
+    : (esTotalAdalpe
+      ? (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : Math.max(presBullet, activos || totalReg))
+      : (serieHabilitados.length > 0
+        ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
+        : (activos || totalReg)));
 
-  const sumaPresPeriodo = seriePres.reduce((acc, v) => acc + (Number(v) || 0), 0);
-  const pctBullet = esVistaPuntual
-    ? (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct)
-    : (sumaHabilitadosPeriodo > 0
-      ? Math.round((sumaPresPeriodo / sumaHabilitadosPeriodo) * 100)
-      : (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct));
+  const pctBullet = habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct;
 
   const detalleBullet = esVistaPuntual
     ? `${presBullet} de ${habBullet} habilitados`
-    : `Prom: ${presBullet} de ${habBullet} hab.`;
+    : (esTotalAdalpe
+      ? `Total: ${presBullet} de ${habBullet} hab.`
+      : `Prom: ${presBullet} de ${habBullet} hab.`);
 
   const donaEmpty = document.getElementById("dona-empty-msg");
   if (chartDona) chartDona.destroy();
@@ -4143,10 +4146,10 @@ function renderizarGraficosCongregacionesVsCentral() {
     serieJust: (chartAsis?.data?.datasets?.find(d => d.label === "Justif.")?.data) || [],
     serieInj: (chartAsis?.data?.datasets?.find(d => d.label === "Injust.")?.data) || [],
     seriePctEfectiva: (chartAsis?.data?.datasets?.find(d => d.label === "% Efectiva")?.data) || [],
-    presBullet: Number(document.getElementById("kpi-presentes")?.textContent) || 0,
-    habBullet: Number(document.getElementById("kpi-activos")?.textContent) || 1,
-    pctBullet: parseInt(document.getElementById("kpi-pct-asistencia")?.textContent, 10) || 0,
-    detalleBullet: document.getElementById("kpi-pct-asistencia")?.textContent || "",
+    presBullet,
+    habBullet,
+    pctBullet,
+    detalleBullet,
     evangCongSeries,
     tratadosCongSeries,
     centralEvangDia,
