@@ -2870,19 +2870,10 @@ function cargarFormularioFecha() {
       ? ["SI", "SÍ", "TRUE", "1", "YES"].includes(String(found.En_Van || "").trim().toUpperCase())
       : false;
 
-    const salioGuardadoRaw = found
-      ? String(found.Salio_Evangelizar ?? found.salio_evangelizar ?? "").trim().toUpperCase()
-      : "";
-    const obsGuardadaTxt = found ? extraerTextoObservacion(found).toLowerCase() : "";
-    const salioGuardado = esPresenteGuardado
-      ? (salioGuardadoRaw === "NO" || (!salioGuardadoRaw && obsGuardadaTxt.includes("no salio")) ? false : true)
-      : true;
-
     formState[m.ID] = {
       codigo: codigoNormalizado,
       suspension: etiquetaSuspension,
       sinPolo: multaGuardada,
-      salioEvangelizar: esPresenteGuardado ? salioGuardado : true,
       enVan: esPresenteGuardado ? vanGuardada : false,
       sedeAsistencia: esPresenteGuardado ? (OBRAS.includes(sedeGuardadaNorm) ? sedeGuardadaNorm : sedeBase) : sedeBase
     };
@@ -2958,58 +2949,14 @@ function renderListaAsistencia() {
       codigo: null,
       suspension: "",
       sinPolo: false,
-      salioEvangelizar: true,
       enVan: false,
       sedeAsistencia: sedeBase
     };
     const esPresente = st.codigo === 1;
-    const esFalta = st.codigo === 0 || st.codigo === 2;
-    const salioActiva = esPresente ? (st.salioEvangelizar !== false) : true;
     const sedeActual = st.sedeAsistencia || sedeBase;
     const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
 
-    const renderCuadritoPolo = (disabled) => {
-      if (disabled || esFalta) {
-        return `
-          <button type="button" disabled title="Polo no aplica en falta"
-            class="inline-flex items-center gap-1.5 px-2 py-1 rounded border text-xs font-bold bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed select-none">
-            <span class="inline-flex items-center justify-center w-4 h-4 rounded border border-slate-300 bg-slate-200 text-[11px] font-extrabold text-slate-500">-</span>
-            <span>Polo</span>
-          </button>
-        `;
-      }
-      const sinP = Boolean(st.sinPolo);
-      return `
-        <button type="button" onclick="toggleCuadritoPolo('${m.ID}')"
-          title="${sinP ? "Sin polo (multa S/ 1.00) — clic para marcar con polo" : "Con polo — clic para marcar sin polo"}"
-          class="inline-flex items-center gap-1.5 px-2 py-1 rounded border text-xs font-bold cursor-pointer select-none transition ${sinP ? "bg-red-50 text-red-900 border-red-300 hover:bg-red-100" : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"}">
-          <span class="inline-flex items-center justify-center w-4 h-4 rounded border ${sinP ? "border-red-500 bg-red-600 text-white" : "border-slate-400 bg-white text-transparent"} text-[11px] font-black leading-none">${sinP ? "✕" : "·"}</span>
-          <span>Polo</span>
-        </button>
-      `;
-    };
-
-    const renderCuadritoSalio = (disabled) => {
-      if (!esPresente) return "";
-      if (disabled) {
-        return `
-          <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded border text-xs font-bold ${salioActiva ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-red-50 text-red-800 border-red-200"}">
-            <span class="inline-flex items-center justify-center w-4 h-4 rounded border ${salioActiva ? "border-emerald-400 bg-white text-transparent" : "border-red-500 bg-red-600 text-white"} text-[11px] font-black leading-none">${salioActiva ? "" : "✕"}</span>
-            <span>Salió</span>
-          </span>
-        `;
-      }
-      return `
-        <button type="button" onclick="toggleCuadritoSalio('${m.ID}')"
-          title="${salioActiva ? "Salió a evangelizar — clic para marcar que no salió" : "No salió a evangelizar — clic para marcar que sí salió"}"
-          class="inline-flex items-center gap-1.5 px-2 py-1 rounded border text-xs font-bold cursor-pointer select-none transition ${salioActiva ? "bg-white text-slate-700 border-slate-300 hover:bg-emerald-50" : "bg-red-50 text-red-900 border-red-300 hover:bg-red-100"}">
-          <span class="inline-flex items-center justify-center w-4 h-4 rounded border ${salioActiva ? "border-slate-400 bg-white text-transparent" : "border-red-500 bg-red-600 text-white"} text-[11px] font-black leading-none">${salioActiva ? "" : "✕"}</span>
-          <span>Salió</span>
-        </button>
-      `;
-    };
-
-    let controlesHtml = "";
+let controlesHtml = "";
 
     if (bloqueado) {
       const partesBloqueo = [];
@@ -3027,11 +2974,8 @@ function renderListaAsistencia() {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-400">Sin registro</span>`);
       }
 
-      if (!bloqueadoHermano && !st.suspension && st.codigo !== null && st.codigo !== undefined) {
-        partesBloqueo.push(renderCuadritoPolo(true));
-      }
-      if (!bloqueadoHermano && esPresente) {
-        partesBloqueo.push(renderCuadritoSalio(true));
+      if (!bloqueadoHermano && st.sinPolo) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
       }
       if (!bloqueadoHermano && esPresente && st.enVan) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
@@ -3043,7 +2987,6 @@ function renderListaAsistencia() {
       controlesHtml = partesBloqueo.join("");
     } else {
       const controlesPresenteHtml = esPresente ? `
-        ${renderCuadritoSalio(false)}
         <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.enVan ? "bg-sky-100 text-sky-900 border-sky-400" : "bg-white text-slate-600 border-slate-300 hover:bg-sky-50"}">
           <input type="checkbox" ${st.enVan ? "checked" : ""} onchange="setEnVan('${m.ID}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
           <span>Van</span>
@@ -3060,15 +3003,6 @@ function renderListaAsistencia() {
         ? `<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`
         : "";
 
-      const tieneRegistroGuardado = existentes.some(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
-      const btnGuardarTarjeta = tieneRegistroGuardado ? `
-        <button type="button" id="btn-save-card-${m.ID}" onclick="guardarTarjetaIndividual('${m.ID}')"
-          title="Guardar solo el cambio de ${m.Nombres_Apellidos}"
-          class="px-2 py-1.5 rounded text-xs font-bold border border-emerald-700 bg-emerald-50 hover:bg-emerald-700 text-emerald-900 hover:text-white transition cursor-pointer">
-          💾 Guardar
-        </button>
-      ` : "";
-
       controlesHtml = `
         ${badgeSuspEdicion}
         ${[
@@ -3081,9 +3015,11 @@ function renderListaAsistencia() {
             ${btn.lbl}
           </button>
         `).join("")}
-        ${renderCuadritoPolo(false)}
+        <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
+          <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+          <span>Sin polo</span>
+        </label>
         ${controlesPresenteHtml}
-        ${btnGuardarTarjeta}
       `;
     }
 
@@ -3103,47 +3039,27 @@ function renderListaAsistencia() {
   }).join("");
 }
 
-function asegurarFormStateHermano(id, fecha) {
-  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
-  if (!formState[id]) {
-    formState[id] = {
-      codigo: null,
-      suspension: "",
-      sinPolo: false,
-      salioEvangelizar: true,
-      enVan: false,
-      sedeAsistencia: sedeBase
-    };
-  }
-  if (formState[id].salioEvangelizar === undefined) {
-    formState[id].salioEvangelizar = true;
-  }
-  return { hermano, sedeBase };
-}
-
 function setCodigo(id, cod) {
   const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
   if (esMesCerrado(fecha)) {
     alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
     return;
   }
-  const { sedeBase } = asegurarFormStateHermano(id, fecha);
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
+  if (!formState[id]) {
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+  }
   const nuevoCod = (formState[id].codigo === cod) ? null : cod;
   formState[id].codigo = nuevoCod;
   if (nuevoCod !== null) {
     formState[id].suspension = "";
   }
-  if (nuevoCod === 0 || nuevoCod === 2) {
-    formState[id].sinPolo = false;
-  }
   if (nuevoCod !== 1) {
-    formState[id].salioEvangelizar = true;
     formState[id].enVan = false;
     formState[id].sedeAsistencia = sedeBase;
-  } else {
-    if (formState[id].salioEvangelizar === undefined) formState[id].salioEvangelizar = true;
-    if (!formState[id].sedeAsistencia) formState[id].sedeAsistencia = sedeBase;
+  } else if (!formState[id].sedeAsistencia) {
+    formState[id].sedeAsistencia = sedeBase;
   }
   renderListaAsistencia();
 }
@@ -3154,33 +3070,12 @@ function setSinPolo(id, checked) {
     alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
     return;
   }
-  asegurarFormStateHermano(id, fecha);
-  if (formState[id].codigo === 0 || formState[id].codigo === 2) return;
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
+  if (!formState[id]) {
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+  }
   formState[id].sinPolo = Boolean(checked);
-  renderListaAsistencia();
-}
-
-function toggleCuadritoPolo(id) {
-  const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
-  if (esMesCerrado(fecha)) {
-    alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
-    return;
-  }
-  asegurarFormStateHermano(id, fecha);
-  if (formState[id].codigo === 0 || formState[id].codigo === 2) return;
-  formState[id].sinPolo = !Boolean(formState[id].sinPolo);
-  renderListaAsistencia();
-}
-
-function toggleCuadritoSalio(id) {
-  const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
-  if (esMesCerrado(fecha)) {
-    alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
-    return;
-  }
-  asegurarFormStateHermano(id, fecha);
-  if (formState[id].codigo !== 1) return;
-  formState[id].salioEvangelizar = !(formState[id].salioEvangelizar !== false);
   renderListaAsistencia();
 }
 
@@ -3250,11 +3145,33 @@ async function guardarSoloAsistencia() {
 
   const registros = activosFiltrados.map(m => {
     const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
-    return construirPayloadHermanoAsistencia(m, fecha, foundReg);
+    const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
+    const st = formState[m.ID] || {};
+    const cod = st.codigo;
+    const sedeBase = obraEnFecha;
+    const esPresente = Number(cod) === 1;
+    const sedeAsis = esPresente ? (st.sedeAsistencia || sedeBase) : sedeBase;
+    const enVan = esPresente ? Boolean(st.enVan) : false;
+    const obsPartes = [];
+    if (st.suspension) obsPartes.push(st.suspension);
+    if (enVan) obsPartes.push("Van");
+    if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(obraEnFecha)) {
+      obsPartes.push(`Sede: ${sedeAsis}`);
+    }
+
+    return {
+      id_hermano: m.ID,
+      nombre: m.Nombres_Apellidos,
+      obra: obraEnFecha,
+      codigo: cod !== null && cod !== undefined ? cod : "",
+      observacion: obsPartes.join(" • "),
+      sede_asistencia: sedeAsis,
+      en_van: enVan
+    };
   });
 
   const multas = activosFiltrados
-    .filter(m => Boolean(formState[m.ID]?.sinPolo) && Number(formState[m.ID]?.codigo) !== 0 && Number(formState[m.ID]?.codigo) !== 2)
+    .filter(m => Boolean(formState[m.ID]?.sinPolo))
     .map(m => {
       const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
       const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
@@ -3276,96 +3193,6 @@ async function guardarSoloAsistencia() {
   btn.textContent = "Guardar Asistencia del Viernes";
   if (!resp || resp.status !== "error") {
     alert("¡Asistencia y multas por polo guardadas en Google Sheets!");
-  }
-}
-
-function construirPayloadHermanoAsistencia(m, fecha, foundReg) {
-  const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
-  const st = formState[m.ID] || {};
-  const cod = st.codigo;
-  const sedeBase = obraEnFecha;
-  const esPresente = Number(cod) === 1;
-  const salioEvang = esPresente ? (st.salioEvangelizar !== false) : true;
-  const sedeAsis = esPresente ? (st.sedeAsistencia || sedeBase) : sedeBase;
-  const enVan = esPresente ? Boolean(st.enVan) : false;
-
-  const obsPartes = [];
-  if (st.suspension) obsPartes.push(st.suspension);
-  if (esPresente && !salioEvang) obsPartes.push("No salió a evangelizar");
-  if (enVan) obsPartes.push("Van");
-  if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(obraEnFecha)) {
-    obsPartes.push(`Sede: ${sedeAsis}`);
-  }
-
-  return {
-    id_hermano: m.ID,
-    nombre: m.Nombres_Apellidos,
-    obra: obraEnFecha,
-    codigo: cod !== null && cod !== undefined ? cod : "",
-    observacion: obsPartes.join(" • "),
-    salio_evangelizar: esPresente ? (salioEvang ? "SI" : "NO") : "",
-    sede_asistencia: sedeAsis,
-    en_van: enVan
-  };
-}
-
-async function guardarTarjetaIndividual(idHermano) {
-  const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
-  if (esMesCerrado(fecha)) {
-    alert(`El mes ${fecha.substring(0, 7)} está cerrado. No se puede modificar ${fechaDMA(fecha)}.`);
-    return;
-  }
-
-  const m = DB.matriculados.find(x => String(x.ID).trim() === String(idHermano).trim());
-  if (!m) return;
-
-  const st = formState[m.ID] || {};
-  const tieneCodigo = st.codigo !== null && st.codigo !== undefined;
-  const tieneSusp = Boolean(st.suspension);
-  if (!tieneCodigo && !tieneSusp) {
-    alert(`Marca Presente, Justif. o Injust. para ${m.Nombres_Apellidos} antes de guardar.`);
-    return;
-  }
-
-  const btn = document.getElementById(`btn-save-card-${m.ID}`);
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Guardando...";
-  }
-
-  const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
-  const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
-  const registro = construirPayloadHermanoAsistencia(m, fecha, foundReg);
-  const obraFiltro = registro.obra || "TODAS";
-
-  const sinPoloActivo = Boolean(st.sinPolo) && Number(st.codigo) !== 0 && Number(st.codigo) !== 2;
-  const multas = sinPoloActivo ? [{
-    id_hermano: m.ID,
-    nombre: m.Nombres_Apellidos,
-    obra: obraFiltro,
-    monto: 1,
-    observacion: "Sin polo el viernes"
-  }] : [];
-
-  const resp = await enviarAccion({
-    action: "saveAsistencia",
-    fecha,
-    obraFiltro: m.ID,
-    registros: [registro]
-  });
-
-  if (!resp || resp.status !== "error") {
-    await enviarAccion({
-      action: "guardarMultasAsistencia",
-      fecha,
-      obraFiltro: m.ID,
-      multas
-    });
-  }
-
-  if (btn) {
-    btn.disabled = false;
-    btn.textContent = "💾 Guardar";
   }
 }
 
