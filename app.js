@@ -3064,9 +3064,8 @@ function renderListaAsistencia() {
       const btnGuardarTarjeta = tieneRegistroGuardado ? `
         <button type="button" id="btn-save-card-${m.ID}" onclick="guardarTarjetaIndividual('${m.ID}')"
           title="Guardar solo el cambio de ${m.Nombres_Apellidos}"
-          aria-label="Guardar solo el cambio de ${m.Nombres_Apellidos}"
-          class="px-2.5 py-1.5 rounded text-sm font-bold border border-emerald-700 bg-emerald-50 hover:bg-emerald-700 text-emerald-900 hover:text-white transition cursor-pointer">
-          💾
+          class="px-2 py-1.5 rounded text-xs font-bold border border-emerald-700 bg-emerald-50 hover:bg-emerald-700 text-emerald-900 hover:text-white transition cursor-pointer">
+          💾 Guardar
         </button>
       ` : "";
 
@@ -3211,43 +3210,8 @@ function setSedeAsistencia(id, sedeElegida) {
   if (!formState[id]) {
     formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
-  formState[id].sedeAsfunction sincronizarAsistenciaLocal(fecha, registros) {
-  if (!Array.isArray(DB.asistencia)) DB.asistencia = [];
-  const otrosDias = DB.asistencia.filter(a => claveFecha(a.Fecha) !== fecha);
-  const actualizados = registros.map(r => ({
-    Fecha: fecha,
-    ID_Hermano: r.id_hermano,
-    Nombres_Apellidos: r.nombre,
-    Obra: r.obra,
-    Codigo: r.codigo,
-    Observacion: r.observacion,
-    Salio_Evangelizar: r.salio_evangelizar,
-    Sede_Asistencia: r.sede_asistencia,
-    En_Van: r.en_van
-  }));
-
-  const idsActualizados = new Set(actualizados.map(x => String(x.ID_Hermano).trim()));
-  const mismosDiaNoTocada = DB.asistencia.filter(a =>
-    claveFecha(a.Fecha) === fecha && !idsActualizados.has(String(a.ID_Hermano).trim())
-  );
-
-  DB.asistencia = [...otrosDias, ...mismosDiaNoTocada, ...actualizados];
-}
-
-function sincronizarEvangelismoLocal(fecha, items) {
-  if (!Array.isArray(DB.evangelismo)) DB.evangelismo = [];
-  const obrasGuardadas = new Set(items.map(x => normalizarObraTexto(x.obra)));
-  const restantes = DB.evangelismo.filter(e =>
-    !(claveFecha(e.Fecha) === fecha && obrasGuardadas.has(normalizarObraTexto(e.Obra)))
-  );
-  const nuevos = items.map(x => ({
-    Fecha: fecha,
-    Obra: x.obra,
-    Evangelizados: x.evangelizados,
-    Tratados_Entregados: x.tratados,
-    Visitas: x.visitas
-  }));
-  DB.evangelismo = [...restantes, ...nuevos];
+  formState[id].sedeAsistencia = sedeElegida || sedeBase;
+  renderListaAsistencia();
 }
 
 async function guardarSoloAsistencia() {
@@ -3256,10 +3220,6 @@ async function guardarSoloAsistencia() {
     alert(`El mes ${fecha.substring(0, 7)} está cerrado. No se puede guardar asistencia para ${fechaDMA(fecha)}.`);
     return;
   }
-
-  const btn = document.getElementById("btn-guardar-asis");
-  if (btn && btn.dataset.guardando === "1") return;
-
   const obraFiltro = document.getElementById("reg-obra").value;
   const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
 
@@ -3284,11 +3244,9 @@ async function guardarSoloAsistencia() {
     return;
   }
 
-  if (btn) {
-    btn.dataset.guardando = "1";
-    btn.disabled = true;
-    btn.textContent = "⏳";
-  }
+  const btn = document.getElementById("btn-guardar-asis");
+  btn.disabled = true;
+  btn.textContent = "Guardando...";
 
   const registros = activosFiltrados.map(m => {
     const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
@@ -3309,33 +3267,15 @@ async function guardarSoloAsistencia() {
       };
     });
 
-  try {
-    const resp = await enviarAccion({ action: "saveAsistencia", fecha, obraFiltro, registros });
-    if (resp && resp.status === "error") {
-      alert("No se pudo guardar la asistencia: " + (resp.message || "Error en servidor"));
-      return;
-    }
+  const resp = await enviarAccion({ action: "saveAsistencia", fecha, obraFiltro, registros });
+  if (!resp || resp.status !== "error") {
+    await enviarAccion({ action: "guardarMultasAsistencia", fecha, obraFiltro, multas });
+  }
 
-    const respMultas = await enviarAccion({ action: "guardarMultasAsistencia", fecha, obraFiltro, multas });
-    if (respMultas && respMultas.status === "error") {
-      alert("Asistencia guardada, pero hubo un aviso en multas: " + (respMultas.message || "Error en multas"));
-    }
-
-    sincronizarAsistenciaLocal(fecha, registros);
-    if (typeof renderTodo === "function") {
-      renderTodo();
-    } else if (typeof renderListaAsistencia === "function") {
-      renderListaAsistencia();
-    }
+  btn.disabled = false;
+  btn.textContent = "Guardar Asistencia del Viernes";
+  if (!resp || resp.status !== "error") {
     alert("¡Asistencia y multas por polo guardadas en Google Sheets!");
-  } catch (err) {
-    alert("Error de conexión al guardar la asistencia. Intenta nuevamente.");
-  } finally {
-    if (btn) {
-      btn.dataset.guardando = "0";
-      btn.disabled = false;
-      btn.textContent = "💾";
-    }
   }
 }
 
@@ -3388,11 +3328,9 @@ async function guardarTarjetaIndividual(idHermano) {
   }
 
   const btn = document.getElementById(`btn-save-card-${m.ID}`);
-  if (btn && btn.dataset.guardando === "1") return;
   if (btn) {
-    btn.dataset.guardando = "1";
     btn.disabled = true;
-    btn.textContent = "⏳";
+    btn.textContent = "Guardando...";
   }
 
   const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
@@ -3409,39 +3347,25 @@ async function guardarTarjetaIndividual(idHermano) {
     observacion: "Sin polo el viernes"
   }] : [];
 
-  try {
-    const resp = await enviarAccion({
-      action: "saveAsistencia",
-      fecha,
-      obraFiltro: m.ID,
-      registros: [registro]
-    });
-    if (resp && resp.status === "error") {
-      alert("No se pudo guardar el cambio: " + (resp.message || "Error en servidor"));
-      return;
-    }
+  const resp = await enviarAccion({
+    action: "saveAsistencia",
+    fecha,
+    obraFiltro: m.ID,
+    registros: [registro]
+  });
 
+  if (!resp || resp.status !== "error") {
     await enviarAccion({
       action: "guardarMultasAsistencia",
       fecha,
       obraFiltro: m.ID,
       multas
     });
+  }
 
-    sincronizarAsistenciaLocal(fecha, [registro]);
-    if (typeof renderTodo === "function") {
-      renderTodo();
-    } else if (typeof renderListaAsistencia === "function") {
-      renderListaAsistencia();
-    }
-  } catch (err) {
-    alert("Error de conexión al guardar el cambio individual.");
-  } finally {
-    if (btn) {
-      btn.dataset.guardando = "0";
-      btn.disabled = false;
-      btn.textContent = "💾";
-    }
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "💾 Guardar";
   }
 }
 
@@ -3453,12 +3377,8 @@ async function guardarSoloEvangelismo() {
   }
 
   const btn = document.getElementById("btn-guardar-evang");
-  if (btn && btn.dataset.guardando === "1") return;
-  if (btn) {
-    btn.dataset.guardando = "1";
-    btn.disabled = true;
-    btn.textContent = "⏳";
-  }
+  btn.disabled = true;
+  btn.textContent = "Guardando...";
 
   const evangelismo = OBRAS.map(o => {
     const visNum = Number(document.getElementById(`vis-${o}`).value) || 0;
@@ -3472,29 +3392,11 @@ async function guardarSoloEvangelismo() {
   });
   guardarCacheVisitas();
 
-  try {
-    const resp = await enviarAccion({ action: "saveEvangelismo", fecha, evangelismo });
-    if (resp && resp.status === "error") {
-      alert("No se pudo guardar evangelismo: " + (resp.message || "Error en servidor"));
-      return;
-    }
-    sincronizarEvangelismoLocal(fecha, evangelismo);
-    if (typeof renderTodo === "function") {
-      renderTodo();
-    }
+  const resp = await enviarAccion({ action: "saveEvangelismo", fecha, evangelismo });
+  btn.disabled = false;
+  btn.textContent = "Guardar Evangelizados, Tratados y Visitas";
+  if (!resp || resp.status !== "error") {
     alert("¡Evangelizados, tratados y visitas guardados!");
-  } catch (err) {
-    alert("Error de conexión al guardar evangelismo, tratados y visitas.");
-  } finally {
-    if (btn) {
-      btn.dataset.guardando = "0";
-      btn.disabled = false;
-      btn.textContent = "💾";
-    }
-  }
-}
-
-   alert("¡Evangelizados, tratados y visitas guardados!");
   }
 }
 
