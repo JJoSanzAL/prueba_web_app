@@ -38,57 +38,8 @@ function getUrlActiva() {
 }
 
 /* =========================================================
-   2. SANITIZACIÓN, ESCAPE HTML Y UTILIDADES DE FECHA LOCAL
+   2. ALMACENAMIENTO LOCAL Y UTILIDADES DE FECHA LOCAL
    ========================================================= */
-function limpiarEspaciosTexto(val) {
-  return String(val ?? "").replace(/\s+/g, " ").trim();
-}
-
-function escapeHtml(val) {
-  return String(val ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function escapeJsAttr(val) {
-  return String(val ?? "")
-    .replace(/\\/g, "\\\\")
-    .replace(/'/g, "\\'")
-    .replace(/"/g, "&quot;")
-    .replace(/\r?\n/g, " ");
-}
-
-function poblarSelectoresObras() {
-  const configs = [
-    { id: "filtro-obra", includeAll: true, allValue: "TODAS", allLabel: "Total ADALPE (Todas)" },
-    { id: "reg-obra", includeAll: true, allValue: "TODAS", allLabel: "Todas las Obras" },
-    { id: "nuevo-obra", includeAll: false },
-    { id: "filtro-obra-candidatos", includeAll: true, allValue: "TODAS", allLabel: "Todas las Obras" }
-  ];
-
-  configs.forEach(cfg => {
-    const sel = document.getElementById(cfg.id);
-    if (!sel) return;
-    const valorPrevio = sel.value;
-    const opciones = [];
-    if (cfg.includeAll) {
-      opciones.push(`<option value="${escapeHtml(cfg.allValue)}">${escapeHtml(cfg.allLabel)}</option>`);
-    }
-    OBRAS.forEach(obra => {
-      opciones.push(`<option value="${escapeHtml(obra)}">${escapeHtml(obra)}</option>`);
-    });
-    sel.innerHTML = opciones.join("");
-    if (valorPrevio && [...sel.options].some(opt => opt.value === valorPrevio)) {
-      sel.value = valorPrevio;
-    } else if (!cfg.includeAll && OBRAS.length > 0) {
-      sel.value = OBRAS[0];
-    }
-  });
-}
-
 function guardarStorageSeguro(clave, valor) {
   try { localStorage.setItem(clave, valor); } catch (e) {}
   try { sessionStorage.setItem(clave, valor); } catch (e) {}
@@ -116,55 +67,29 @@ function normalizarDB(data) {
     : (Array.isArray(data?.historialCurso) ? data.historialCurso : []);
 
   return {
-    matriculados: Array.isArray(data?.matriculados)
-      ? data.matriculados.map(m => ({
-          ...m,
-          ID: limpiarEspaciosTexto(m.ID),
-          Nombres_Apellidos: limpiarEspaciosTexto(m.Nombres_Apellidos),
-          Obra: limpiarEspaciosTexto(m.Obra),
-          Estado: limpiarEspaciosTexto(m.Estado),
-          Motivo_Clases: limpiarEspaciosTexto(m.Motivo_Clases)
-        }))
-      : [],
+    matriculados: Array.isArray(data?.matriculados) ? data.matriculados : [],
     asistencia: Array.isArray(data?.asistencia) ? data.asistencia : [],
     evangelismo: Array.isArray(data?.evangelismo) ? data.evangelismo : [],
-    cuotas: Array.isArray(data?.cuotas)
-      ? data.cuotas.map(c => ({
-          ...c,
-          ID_Hermano: limpiarEspaciosTexto(c.ID_Hermano),
-          Nombres_Apellidos: limpiarEspaciosTexto(c.Nombres_Apellidos),
-          Obra: limpiarEspaciosTexto(c.Obra)
-        }))
-      : [],
+    cuotas: Array.isArray(data?.cuotas) ? data.cuotas : [],
     historialInactividad: rawHist.map(h => ({
-      ID_Hermano: limpiarEspaciosTexto(h.ID_Hermano || h.id_hermano || ""),
-      Nombres_Apellidos: limpiarEspaciosTexto(h.Nombres_Apellidos || h.nombre || ""),
-      Obra: limpiarEspaciosTexto(h.Obra || h.obra || ""),
+      ID_Hermano: String(h.ID_Hermano || h.id_hermano || "").trim(),
+      Nombres_Apellidos: String(h.Nombres_Apellidos || h.nombre || "").trim(),
+      Obra: String(h.Obra || h.obra || "").trim(),
       Fecha_Inicio: claveFecha(h.Fecha_Inicio || h.fecha_inicio),
       Fecha_Fin: claveFecha(h.Fecha_Fin || h.fecha_fin),
-      Motivo: limpiarEspaciosTexto(h.Motivo || h.motivo || "")
+      Motivo: String(h.Motivo || h.motivo || "").trim()
     })),
     historialCurso: rawCurso.map(c => ({
-      ID_Registro: limpiarEspaciosTexto(c.ID_Registro || c.id_registro || ""),
-      ID_Hermano: limpiarEspaciosTexto(c.ID_Hermano || c.id_hermano || ""),
-      Nombres_Apellidos: limpiarEspaciosTexto(c.Nombres_Apellidos || c.nombre || ""),
-      Obra: limpiarEspaciosTexto(c.Obra || c.Obras || c.obra || ""),
+      ID_Registro: String(c.ID_Registro || c.id_registro || "").trim(),
+      ID_Hermano: String(c.ID_Hermano || c.id_hermano || "").trim(),
+      Nombres_Apellidos: String(c.Nombres_Apellidos || c.nombre || "").trim(),
+      Obra: String(c.Obra || c.Obras || c.obra || "").trim(),
       Fecha_Inicio: claveFecha(c.Fecha_Inicio || c.fecha_inicio),
       Fecha_Fin: claveFecha(c.Fecha_Fin || c.fecha_fin),
-      Resultado: limpiarEspaciosTexto(c.Resultado || c.resultado || ""),
-      Observacion: limpiarEspaciosTexto(c.Observacion || c.observacion || "")
+      Resultado: String(c.Resultado || c.resultado || "").trim(),
+      Observacion: String(c.Observacion || c.observacion || "").trim()
     })),
-    multasPolo: Array.isArray(data?.multas_polo)
-      ? data.multas_polo.map(mp => ({
-          ...mp,
-          ID_Multa: limpiarEspaciosTexto(mp.ID_Multa),
-          ID_Hermano: limpiarEspaciosTexto(mp.ID_Hermano),
-          Nombres_Apellidos: limpiarEspaciosTexto(mp.Nombres_Apellidos),
-          Obra: limpiarEspaciosTexto(mp.Obra),
-          Estado_Pago: limpiarEspaciosTexto(mp.Estado_Pago || "Pendiente"),
-          Observacion: limpiarEspaciosTexto(mp.Observacion)
-        }))
-      : []
+    multasPolo: Array.isArray(data?.multas_polo) ? data.multas_polo : []
   };
 }
 
@@ -274,23 +199,24 @@ function esMesCerrado(fechaIso, ahoraDate = new Date()) {
 }
 
 function normalizarEstado(val) {
-  return limpiarEspaciosTexto(val);
+  return String(val || "").trim();
 }
 
 function normalizarObraTexto(val) {
-  const s = limpiarEspaciosTexto(val)
+  const s = String(val || "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\./g, "")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    .trim();
 
   if (s === "lo" || s === "l o" || s.includes("los olivos") || s.includes("central")) return "Los Olivos";
   if (s === "lh" || s === "l h" || s.includes("heraldos")) return "Los Heraldos";
   if (s.includes("belaunde")) return "Belaunde";
   if (s === "na" || s === "n a" || s.includes("nuevo amanecer") || s.includes("amanecer")) return "Nuevo Amanecer";
   if (s === "sjl" || s === "s j l" || s.includes("san juan")) return "SJL";
-  return limpiarEspaciosTexto(val);
+  return String(val || "").trim();
 }
 
 function obtenerObraEnFecha(hermano, fechaIso, registroAsisExistente) {
@@ -309,7 +235,7 @@ function obtenerObraEnFecha(hermano, fechaIso, registroAsisExistente) {
   );
 
   if (reg && String(reg.Obra || "").trim() !== "") {
-    return normalizarObraTexto(reg.Obra) || limpiarEspaciosTexto(reg.Obra);
+    return normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
   }
 
   const obraActual = typeof hermano === "object" && hermano !== null ? String(hermano.Obra || "").trim() : "";
@@ -351,7 +277,7 @@ function extraerTextoObservacion(regOrObs) {
 }
 
 function obtenerEtiquetaSuspension(regOrObs) {
-  const txt = limpiarEspaciosTexto(extraerTextoObservacion(regOrObs));
+  const txt = extraerTextoObservacion(regOrObs).trim();
   const txtNorm = txt
     .toLowerCase()
     .normalize("NFD")
@@ -559,9 +485,9 @@ function inicializarSelectorSoloViernes() {
    3. INICIO, AUTENTICACIÓN Y CONEXIÓN GOOGLE SHEETS
    ========================================================= */
 window.onload = () => {
-  poblarSelectoresObras();
   cargarCacheVisitas();
   inicializarSelectorSoloViernes();
+  guardarStorageSeguro("adalpe_url", URL_SCRIPT_FIJA);
   const pinGuardado = leerStorageSeguro("adalpe_pin");
   const inp = document.getElementById("input-pin");
   if (inp) {
@@ -581,7 +507,7 @@ function resetBotonLogin() {
 function conectarSistema() {
   const inp = document.getElementById("input-pin");
   const errEl = document.getElementById("login-error");
-  const pin = limpiarEspaciosTexto(inp.value);
+  const pin = inp.value.trim();
 
   if (!pin) {
     errEl.textContent = "Escribe la clave de acceso para ingresar.";
@@ -592,6 +518,7 @@ function conectarSistema() {
 
   memoriaPin = pin;
   errEl.classList.add("hidden");
+  guardarStorageSeguro("adalpe_url", URL_SCRIPT_FIJA);
   guardarStorageSeguro("adalpe_pin", pin);
 
   const btn = document.getElementById("btn-ingresar");
@@ -614,19 +541,6 @@ function extraerJsonDeRespuesta(rawText) {
   return null;
 }
 
-function refrescarVistasTrasDatos() {
-  inicializarFiltros();
-  renderDashboard();
-  poblarSelectorResumenSemanal();
-  renderResumenSemanal();
-  renderWidgetClases();
-  renderWidgetMultas();
-  cargarFormularioFecha();
-  renderCuotas();
-  renderMatriculados();
-  renderCandidatos();
-}
-
 function procesarDatosRecibidos(data, errEl) {
   if (!data || data.status !== "ok") {
     errEl.textContent = (data && data.message) || "Clave incorrecta o acceso denegado.";
@@ -645,8 +559,16 @@ function procesarDatosRecibidos(data, errEl) {
     }
   }
   try {
-    poblarSelectoresObras();
-    refrescarVistasTrasDatos();
+    inicializarFiltros();
+    renderDashboard();
+    poblarSelectorResumenSemanal();
+    renderResumenSemanal();
+    renderWidgetClases();
+    renderWidgetMultas();
+    cargarFormularioFecha();
+    renderCuotas();
+    renderMatriculados();
+    renderCandidatos();
   } catch (err) {
     console.error("Error al renderizar:", err);
   }
@@ -654,10 +576,10 @@ function procesarDatosRecibidos(data, errEl) {
 
 function cargarDatos(pinOverride) {
   const url = getUrlActiva();
-  const pin = limpiarEspaciosTexto(
+  const pin = (
     pinOverride !== undefined
       ? pinOverride
-      : (memoriaPin || leerStorageSeguro("adalpe_pin") || document.getElementById("input-pin").value)
+      : (memoriaPin || leerStorageSeguro("adalpe_pin") || document.getElementById("input-pin").value.trim())
   );
   const errEl = document.getElementById("login-error");
   const loginVisible = !document.getElementById("login-screen").classList.contains("hidden");
@@ -760,7 +682,7 @@ function cargarDatos(pinOverride) {
 function enviarAccion(payload) {
   return new Promise((resolve) => {
     const url = getUrlActiva();
-    const pin = limpiarEspaciosTexto(memoriaPin || leerStorageSeguro("adalpe_pin") || document.getElementById("input-pin").value);
+    const pin = memoriaPin || leerStorageSeguro("adalpe_pin") || document.getElementById("input-pin").value.trim();
     const sep = url.includes("?") ? "&" : "?";
     const encoded = encodeURIComponent(JSON.stringify({ ...payload, pin }));
     const baseUrl = `${url}${sep}action=${encodeURIComponent(payload.action)}&pin=${encodeURIComponent(pin)}&fecha=${encodeURIComponent(payload.fecha || "")}&payload=${encoded}&_=${Date.now()}`;
@@ -841,7 +763,7 @@ function cambiarTab(tab) {
     const tabEl = document.getElementById(`tab-${t}`);
     if (viewEl) viewEl.classList.add("hidden");
     if (tabEl) {
-      tabEl.classList.remove(...activeClasses);
+      tabEl.classList.remove("tab-active", ...activeClasses);
       tabEl.classList.add(...inactiveClasses);
     }
   });
@@ -937,7 +859,7 @@ function inicializarFiltros() {
   const meses = [...new Set(DB.asistencia.map(a => mesClave(a.Anio_Mes, a.Fecha)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
   const selMes = document.getElementById("filtro-mes");
   selMes.innerHTML = `<option value="TODOS">Todo el Año 2026</option>` +
-    meses.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+    meses.map(m => `<option value="${m}">${m}</option>`).join("");
   if (meses.length > 0) selMes.value = meses[meses.length - 1];
   actualizarFiltroFechas();
 }
@@ -950,7 +872,7 @@ function actualizarFiltroFechas() {
     .filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f)))].sort();
   const selFecha = document.getElementById("filtro-fecha");
   selFecha.innerHTML = `<option value="TODAS">Todas las semanas del periodo</option>` +
-    fechas.map(f => `<option value="${escapeHtml(f)}">Viernes ${escapeHtml(fechaDMA(f))}</option>`).join("");
+    fechas.map(f => `<option value="${f}">Viernes ${fechaDMA(f)}</option>`).join("");
 }
 
 function obtenerVisitasPorObraYFecha(fechaIso, obraNombre) {
@@ -1107,7 +1029,9 @@ function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
     lineas.push(`+ ${totalCongregacionSinFechaSede} congregación`);
   }
 
-  return { lineas };
+  return {
+    lineas
+  };
 }
 
 function extraerDestinoVanEnRegistro(reg) {
@@ -1137,6 +1061,7 @@ function calcularBaseYVanObraEnFecha(fechaIso, obraNombre, matMap) {
 
   let presentesPropios = 0;
   let faltasPropias = 0;
+
   const vanSalidasPorDestino = new Map();
 
   regsFecha.forEach(r => {
@@ -1328,7 +1253,8 @@ function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
   }
 }
 
-function calcularTechoEjeY(valores) {
+
+function calcularTechoEjeY(valores, esPopup = false) {
   const nums = (Array.isArray(valores) ? valores : [])
     .map(v => Number(v))
     .filter(v => Number.isFinite(v) && v > 0);
@@ -1343,7 +1269,8 @@ function calcularTechoEjeY(valores) {
   else if (maxVal <= 500) paso = 50;
   else paso = 100;
 
-  return Math.ceil(maxVal / paso) * paso;
+  const techo = Math.ceil(maxVal / paso) * paso;
+  return techo;
 }
 
 function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr, congArr, labelsArr, esPopup = false, congDetalleArr = null) {
@@ -1363,7 +1290,7 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
   const fontTick = esEscritorio ? (esPopup ? 12 : 11) : 10;
   const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 9;
 
-  const suggestedMax = calcularTechoEjeY([...safePropios, ...safeVan, ...safeCong, avgPropios]);
+  const suggestedMax = calcularTechoEjeY([...safePropios, ...safeVan, ...safeCong, avgPropios], esPopup);
   const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const etiquetasPlugin = {
@@ -1555,7 +1482,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
   const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 9;
 
   const hayAlgunaVan = safeVanFlag.some(Boolean);
-  const suggestedMax = calcularTechoEjeY([...safeArr, avgVal]);
+  const suggestedMax = calcularTechoEjeY([...safeArr, avgVal], esPopup);
   const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const rgbaMap = {
@@ -1880,7 +1807,6 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
     plugins: [bulletPlugin]
   });
 }
-
 function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, tieneVanArr) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -2090,9 +2016,17 @@ function renderDashboard() {
 
   const apoyoBadgeEl = document.getElementById("kpi-apoyo-detalle");
   if (apoyoBadgeEl) {
-    if (esModoMesTotalAdalpe || esModoViernesTotalAdalpe) {
+    if (esModoMesTotalAdalpe) {
       if (resumenApoyoAdalpe.lineas.length > 0) {
-        apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${escapeHtml(l)}</div>`).join("");
+        apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
+        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
+      } else {
+        apoyoBadgeEl.textContent = "";
+        apoyoBadgeEl.className = "hidden";
+      }
+    } else if (esModoViernesTotalAdalpe) {
+      if (resumenApoyoAdalpe.lineas.length > 0) {
+        apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
         apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
       } else {
         apoyoBadgeEl.textContent = "";
@@ -2304,9 +2238,9 @@ function renderDashboard() {
           const signoColor = item.tipo === "van_negativo" ? "text-red-700" : "text-emerald-700";
           return `
             <div class="whitespace-nowrap">
-              <span class="font-extrabold ${signoColor}">${escapeHtml(item.signo)} ${escapeHtml(item.cant)}</span>
-              <span class="font-bold text-slate-900 ml-1">${escapeHtml(item.etiqueta)}</span>
-              ${item.fechaTxt ? `<span class="font-medium text-slate-600">${escapeHtml(item.fechaTxt)}</span>` : ""}
+              <span class="font-extrabold ${signoColor}">${item.signo} ${item.cant}</span>
+              <span class="font-bold text-slate-900 ml-1">${item.etiqueta}</span>
+              ${item.fechaTxt ? `<span class="font-medium text-slate-600">${item.fechaTxt}</span>` : ""}
             </div>
           `;
         }).join("");
@@ -2358,7 +2292,7 @@ function renderDashboard() {
     if (apoyoOmWrap) {
       if (resumenApoyoAdalpe.lineas.length > 0) {
         apoyoOmWrap.innerHTML = resumenApoyoAdalpe.lineas.map(l => `
-          <div class="whitespace-nowrap font-bold text-teal-900">${escapeHtml(l)}</div>
+          <div class="whitespace-nowrap font-bold text-teal-900">${l}</div>
         `).join("");
         apoyoOmWrap.classList.remove("hidden");
         apoyoOmWrap.classList.add("flex");
@@ -2610,7 +2544,7 @@ function poblarSelectorResumenSemanal() {
   if (!sel) return;
   const prev = sel.value;
   sel.innerHTML = fechas.slice().reverse().map(f =>
-    `<option value="${escapeHtml(f)}">Fecha ${escapeHtml(fechaDMA(f))}</option>`
+    `<option value="${f}">Fecha ${fechaDMA(f)}</option>`
   ).join("");
   if (prev && fechas.includes(prev)) {
     sel.value = prev;
@@ -2759,10 +2693,10 @@ Evangelizados congregaciones: ${pad2(evCong)}
       ${detalleObras.map(d => `
         <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
           <div class="flex justify-between items-center">
-            <span class="font-semibold text-slate-800">${escapeHtml(d.etiquetaObra)}</span>
+            <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
             <b>${pad2(d.totalSede)}</b>
           </div>
-          ${d.tieneRefuerzo ? `<p class="text-[10px] text-slate-500">${escapeHtml(d.partesDetalle.join(" | "))}</p>` : ""}
+          ${d.tieneRefuerzo ? `<p class="text-[10px] text-slate-500">${d.partesDetalle.join(" | ")}</p>` : ""}
         </div>
       `).join("")}
     </div>
@@ -2851,10 +2785,10 @@ function renderWidgetClases() {
     return `
       <div class="bg-white p-2.5 rounded-lg border border-red-200 flex items-center justify-between gap-2 shadow-sm">
         <div>
-          <p class="font-bold text-slate-900">${escapeHtml(m.Nombres_Apellidos)}</p>
-          <p class="text-[11px] text-red-700">${escapeHtml(m.Obra)} • ${escapeHtml(detalle)}</p>
+          <p class="font-bold text-slate-900">${m.Nombres_Apellidos}</p>
+          <p class="text-[11px] text-red-700">${m.Obra} • ${detalle}</p>
         </div>
-        <button type="button" onclick="aprobarHermano('${escapeJsAttr(m.ID)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded transition">
+        <button type="button" onclick="aprobarHermano('${m.ID}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded transition">
           Aprobar
         </button>
       </div>
@@ -2958,19 +2892,19 @@ function cargarFormularioFecha() {
 
     return `
       <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-        <p class="text-xs font-bold text-emerald-950">${escapeHtml(o)}</p>
+        <p class="text-xs font-bold text-emerald-950">${o}</p>
         <div class="grid grid-cols-3 gap-1.5">
           <div>
             <label class="block text-[10px] text-slate-500">Evang.</label>
-            <input type="number" min="0" inputmode="numeric" id="ev-${escapeHtml(o)}" value="${escapeHtml(evVal)}" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
+            <input type="number" min="0" inputmode="numeric" id="ev-${o}" value="${evVal}" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
           </div>
           <div>
             <label class="block text-[10px] text-slate-500">Tratados</label>
-            <input type="number" min="0" inputmode="numeric" id="tr-${escapeHtml(o)}" value="${escapeHtml(trVal)}" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
+            <input type="number" min="0" inputmode="numeric" id="tr-${o}" value="${trVal}" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
           </div>
           <div>
             <label class="block text-[10px] text-sky-700 font-semibold">Visitas</label>
-            <input type="number" min="0" inputmode="numeric" id="vis-${escapeHtml(o)}" value="${escapeHtml(visVal)}" placeholder="0" class="w-full border border-sky-300 bg-sky-50/50 rounded px-2 py-1 text-xs font-semibold text-sky-900" />
+            <input type="number" min="0" inputmode="numeric" id="vis-${o}" value="${visVal}" placeholder="0" class="w-full border border-sky-300 bg-sky-50/50 rounded px-2 py-1 text-xs font-semibold text-sky-900" />
           </div>
         </div>
       </div>
@@ -3003,9 +2937,9 @@ function renderListaAsistencia() {
     const est = normalizarEstado(m.Estado);
     const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
     const badgeCurso = bloqueadoHermano
-      ? (bloqueadoMes ? "" : `<span class="ml-2 text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-300 px-2 py-0.5 rounded-full">En Curso${escapeHtml(fCursoTxt)}</span>`)
+      ? (bloqueadoMes ? "" : `<span class="ml-2 text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-300 px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`)
       : (est === "En Clases"
-        ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">En Curso${escapeHtml(fCursoTxt)}</span>`
+        ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
         : (esCandidatoCurso(m)
           ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
           : ""));
@@ -3022,7 +2956,7 @@ function renderListaAsistencia() {
     const sedeActual = st.sedeAsistencia || sedeBase;
     const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
 
-    let controlesHtml = "";
+let controlesHtml = "";
 
     if (bloqueado) {
       const partesBloqueo = [];
@@ -3035,7 +2969,7 @@ function renderListaAsistencia() {
       } else if (st.codigo === 0) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white">Injust.</span>`);
       } else if (st.suspension) {
-        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${escapeHtml(st.suspension)}</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`);
       } else {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-400">Sin registro</span>`);
       }
@@ -3047,26 +2981,26 @@ function renderListaAsistencia() {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
       }
       if (!bloqueadoHermano && esPresente && sedeActual && normalizarObraTexto(sedeActual) !== normalizarObraTexto(sedeBase)) {
-        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${escapeHtml(sedeActual)}</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
       }
 
       controlesHtml = partesBloqueo.join("");
     } else {
       const controlesPresenteHtml = esPresente ? `
         <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.enVan ? "bg-sky-100 text-sky-900 border-sky-400" : "bg-white text-slate-600 border-slate-300 hover:bg-sky-50"}">
-          <input type="checkbox" ${st.enVan ? "checked" : ""} onchange="setEnVan('${escapeJsAttr(m.ID)}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+          <input type="checkbox" ${st.enVan ? "checked" : ""} onchange="setEnVan('${m.ID}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
           <span>Van</span>
         </label>
         <div class="inline-flex items-center gap-1 bg-white border ${sedeActual !== sedeBase ? "border-indigo-400 bg-indigo-50/60" : "border-slate-300"} rounded px-1.5 py-1 text-xs">
           <span class="select-none" title="Sede de asistencia">📍</span>
-          <select onchange="setSedeAsistencia('${escapeJsAttr(m.ID)}', this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs pr-0.5">
-            ${opcionesSede.map(op => `<option value="${escapeHtml(op)}" ${op === sedeActual ? "selected" : ""}>${escapeHtml(op)}</option>`).join("")}
+          <select onchange="setSedeAsistencia('${m.ID}', this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs pr-0.5">
+            ${opcionesSede.map(op => `<option value="${op}" ${op === sedeActual ? "selected" : ""}>${op}</option>`).join("")}
           </select>
         </div>
       ` : "";
 
       const badgeSuspEdicion = (!st.codigo && st.suspension)
-        ? `<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${escapeHtml(st.suspension)}</span>`
+        ? `<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`
         : "";
 
       controlesHtml = `
@@ -3076,13 +3010,13 @@ function renderListaAsistencia() {
           { c: 2, lbl: "Justif.", cls: "bg-amber-500 text-white" },
           { c: 0, lbl: "Injust.", cls: "bg-red-600 text-white" }
         ].map(btn => `
-          <button type="button" onclick="setCodigo('${escapeJsAttr(m.ID)}', ${btn.c})"
+          <button type="button" onclick="setCodigo('${m.ID}', ${btn.c})"
             class="px-2.5 py-1.5 rounded text-xs font-bold border transition ${st.codigo === btn.c ? btn.cls + ' border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
-            ${escapeHtml(btn.lbl)}
+            ${btn.lbl}
           </button>
         `).join("")}
         <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
-          <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${escapeJsAttr(m.ID)}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+          <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
           <span>Sin polo</span>
         </label>
         ${controlesPresenteHtml}
@@ -3092,9 +3026,9 @@ function renderListaAsistencia() {
     return `
       <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 ${bloqueado ? "bg-red-50/40" : "hover:bg-slate-50"}">
         <div class="min-w-[200px]">
-          <span class="text-xs font-mono text-slate-400 mr-2">${escapeHtml(m.ID)}</span>
-          <span class="text-sm font-semibold text-slate-800">${escapeHtml(m.Nombres_Apellidos)}</span>
-          <span class="ml-2 text-[11px] text-slate-500">(${escapeHtml(obraEnFecha)})</span>
+          <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
+          <span class="text-sm font-semibold text-slate-800">${m.Nombres_Apellidos}</span>
+          <span class="ml-2 text-[11px] text-slate-500">(${obraEnFecha})</span>
           ${badgeCurso}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -3171,7 +3105,7 @@ function setSedeAsistencia(id, sedeElegida) {
   if (!formState[id]) {
     formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
-  formState[id].sedeAsistencia = limpiarEspaciosTexto(sedeElegida) || sedeBase;
+  formState[id].sedeAsistencia = sedeElegida || sedeBase;
   renderListaAsistencia();
 }
 
@@ -3216,21 +3150,21 @@ async function guardarSoloAsistencia() {
     const cod = st.codigo;
     const sedeBase = obraEnFecha;
     const esPresente = Number(cod) === 1;
-    const sedeAsis = esPresente ? limpiarEspaciosTexto(st.sedeAsistencia || sedeBase) : sedeBase;
+    const sedeAsis = esPresente ? (st.sedeAsistencia || sedeBase) : sedeBase;
     const enVan = esPresente ? Boolean(st.enVan) : false;
     const obsPartes = [];
-    if (st.suspension) obsPartes.push(limpiarEspaciosTexto(st.suspension));
+    if (st.suspension) obsPartes.push(st.suspension);
     if (enVan) obsPartes.push("Van");
     if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(obraEnFecha)) {
       obsPartes.push(`Sede: ${sedeAsis}`);
     }
 
     return {
-      id_hermano: limpiarEspaciosTexto(m.ID),
-      nombre: limpiarEspaciosTexto(m.Nombres_Apellidos),
-      obra: limpiarEspaciosTexto(obraEnFecha),
+      id_hermano: m.ID,
+      nombre: m.Nombres_Apellidos,
+      obra: obraEnFecha,
       codigo: cod !== null && cod !== undefined ? cod : "",
-      observacion: limpiarEspaciosTexto(obsPartes.join(" • ")),
+      observacion: obsPartes.join(" • "),
       sede_asistencia: sedeAsis,
       en_van: enVan
     };
@@ -3242,9 +3176,9 @@ async function guardarSoloAsistencia() {
       const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
       const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
       return {
-        id_hermano: limpiarEspaciosTexto(m.ID),
-        nombre: limpiarEspaciosTexto(m.Nombres_Apellidos),
-        obra: limpiarEspaciosTexto(obraEnFecha),
+        id_hermano: m.ID,
+        nombre: m.Nombres_Apellidos,
+        obra: obraEnFecha,
         monto: 1,
         observacion: "Sin polo el viernes"
       };
@@ -3274,14 +3208,12 @@ async function guardarSoloEvangelismo() {
   btn.textContent = "Guardando...";
 
   const evangelismo = OBRAS.map(o => {
-    const visNum = Math.max(0, Number(document.getElementById(`vis-${o}`).value) || 0);
+    const visNum = Number(document.getElementById(`vis-${o}`).value) || 0;
     visitasCache[`${fecha}__${o}`] = visNum;
-    const rawEv = limpiarEspaciosTexto(document.getElementById(`ev-${o}`).value);
-    const rawTr = limpiarEspaciosTexto(document.getElementById(`tr-${o}`).value);
     return {
       obra: o,
-      evangelizados: rawEv === "" ? "" : Math.max(0, Number(rawEv) || 0),
-      tratados: rawTr === "" ? "" : Math.max(0, Number(rawTr) || 0),
+      evangelizados: document.getElementById(`ev-${o}`).value,
+      tratados: document.getElementById(`tr-${o}`).value,
       visitas: visNum
     };
   });
@@ -3301,7 +3233,7 @@ async function guardarSoloEvangelismo() {
 function renderCuotas() {
   const thead = document.getElementById("cuotas-thead");
   thead.innerHTML = `<th class="px-3 py-3 sticky left-0 bg-slate-800">Hermano</th><th class="px-3 py-3">Obra</th>` +
-    PERIODOS_CUOTAS.map(p => `<th class="px-2 py-3 text-center">${escapeHtml(p.slice(2))}</th>`).join("") +
+    PERIODOS_CUOTAS.map(p => `<th class="px-2 py-3 text-center">${p.slice(2)}</th>`).join("") +
     `<th class="px-3 py-3 text-right">Total S/</th>`;
 
   let totalGlobal = 0;
@@ -3313,7 +3245,7 @@ function renderCuotas() {
       if (isPaid) countP++;
       return `
         <td class="px-1.5 py-2 text-center">
-          <button type="button" onclick="toggleCuota('${escapeJsAttr(c.ID_Hermano)}', '${escapeJsAttr(p)}', ${!isPaid})"
+          <button type="button" onclick="toggleCuota('${c.ID_Hermano}', '${p}', ${!isPaid})"
             class="w-7 h-7 rounded font-bold transition ${isPaid ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}">
             ${isPaid ? 'P' : '·'}
           </button>
@@ -3324,8 +3256,8 @@ function renderCuotas() {
     totalGlobal += monto;
     return `
       <tr class="hover:bg-slate-50">
-        <td class="px-3 py-2 font-semibold sticky left-0 bg-white">${escapeHtml(c.Nombres_Apellidos)}</td>
-        <td class="px-3 py-2 text-slate-500">${escapeHtml(c.Obra)}</td>
+        <td class="px-3 py-2 font-semibold sticky left-0 bg-white">${c.Nombres_Apellidos}</td>
+        <td class="px-3 py-2 text-slate-500">${c.Obra}</td>
         ${cells}
         <td class="px-3 py-2 text-right font-bold text-emerald-700">S/ ${monto.toFixed(2)}</td>
       </tr>
@@ -3372,14 +3304,6 @@ function cambiarSubtabMatriculados(subtab) {
   renderMatriculados();
 }
 
-function refrescarVistasEstadoHermano() {
-  renderWidgetClases();
-  renderMatriculados();
-  renderCandidatos();
-  renderListaAsistencia();
-  renderDashboard();
-}
-
 async function cambiarEstadoCursoHermano(idHermano, opcion) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
   if (!hermano) return;
@@ -3406,7 +3330,11 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
   hermano.Motivo_Clases = motivo;
   hermano.Fecha_Curso = fechaCurso;
 
-  refrescarVistasEstadoHermano();
+  renderWidgetClases();
+  renderMatriculados();
+  renderCandidatos();
+  renderListaAsistencia();
+  renderDashboard();
 
   await enviarAccion({
     action: "setEstadoHermano",
@@ -3430,7 +3358,11 @@ async function aprobarHermano(id) {
     hermano.Injustificadas_Mes_Actual = 0;
     hermano.Justificadas_Mes_Actual = 0;
   }
-  refrescarVistasEstadoHermano();
+  renderWidgetClases();
+  renderMatriculados();
+  renderCandidatos();
+  renderListaAsistencia();
+  renderDashboard();
   await enviarAccion({ action: "aprobarHermano", id_hermano: id, fecha_fin: fechaRef });
 }
 
@@ -3503,21 +3435,21 @@ function renderMatriculados() {
 
       return `
         <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 font-mono text-slate-500">${escapeHtml(c.ID_Hermano)}</td>
-          <td class="px-4 py-2.5 font-semibold">${escapeHtml(c.Nombres_Apellidos)}</td>
-          <td class="px-4 py-2.5">${escapeHtml(c.Obra)}</td>
-          <td class="px-4 py-2.5">${c.Fecha_Inicio ? escapeHtml(fechaDMA(c.Fecha_Inicio)) : "—"}</td>
-          <td class="px-4 py-2.5">${c.Fecha_Fin ? escapeHtml(fechaDMA(c.Fecha_Fin)) : "En curso"} ${sem > 0 ? `<span class="text-slate-500">(${sem} sem.)</span>` : ""}</td>
+          <td class="px-4 py-2.5 font-mono text-slate-500">${c.ID_Hermano}</td>
+          <td class="px-4 py-2.5 font-semibold">${c.Nombres_Apellidos}</td>
+          <td class="px-4 py-2.5">${c.Obra}</td>
+          <td class="px-4 py-2.5">${c.Fecha_Inicio ? fechaDMA(c.Fecha_Inicio) : "—"}</td>
+          <td class="px-4 py-2.5">${c.Fecha_Fin ? fechaDMA(c.Fecha_Fin) : "En curso"} ${sem > 0 ? `<span class="text-slate-500">(${sem} sem.)</span>` : ""}</td>
           <td class="px-4 py-2.5">
-            <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeCls}">${escapeHtml(resTxt)}</span>
+            <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeCls}">${resTxt}</span>
           </td>
           <td class="px-4 py-2.5">
             ${esEnCurso ? `
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="aprobarHermano('${escapeJsAttr(c.ID_Hermano)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded">Aprobar</button>
-                <button type="button" onclick="cambiarEstadoCursoHermano('${escapeJsAttr(c.ID_Hermano)}', 'INACTIVO')" class="bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">Pasar a Inactivo</button>
+                <button type="button" onclick="aprobarHermano('${c.ID_Hermano}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded">Aprobar</button>
+                <button type="button" onclick="cambiarEstadoCursoHermano('${c.ID_Hermano}', 'INACTIVO')" class="bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">Pasar a Inactivo</button>
               </div>
-            ` : `<span class="text-slate-400 text-[11px]">${escapeHtml(c.Observacion || "Cerrado")}</span>`}
+            ` : `<span class="text-slate-400 text-[11px]">${c.Observacion || "Cerrado"}</span>`}
           </td>
         </tr>
       `;
@@ -3556,15 +3488,15 @@ function renderMatriculados() {
       const sigueInactivo = !h.Fecha_Fin && listaInactivosActivos.some(m => String(m.ID).trim() === String(h.ID_Hermano).trim());
       return `
         <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 font-mono text-slate-500">${escapeHtml(h.ID_Hermano)}</td>
-          <td class="px-4 py-2.5 font-semibold">${escapeHtml(h.Nombres_Apellidos)}</td>
-          <td class="px-4 py-2.5">${escapeHtml(h.Obra)}</td>
-          <td class="px-4 py-2.5">${h.Fecha_Inicio ? escapeHtml(fechaDMA(h.Fecha_Inicio)) : "—"}</td>
-          <td class="px-4 py-2.5">${h.Fecha_Fin ? escapeHtml(fechaDMA(h.Fecha_Fin)) : (sigueInactivo ? "Vigente" : "—")}</td>
-          <td class="px-4 py-2.5 text-slate-600">${escapeHtml(h.Motivo || "Inactivo")}</td>
+          <td class="px-4 py-2.5 font-mono text-slate-500">${h.ID_Hermano}</td>
+          <td class="px-4 py-2.5 font-semibold">${h.Nombres_Apellidos}</td>
+          <td class="px-4 py-2.5">${h.Obra}</td>
+          <td class="px-4 py-2.5">${h.Fecha_Inicio ? fechaDMA(h.Fecha_Inicio) : "—"}</td>
+          <td class="px-4 py-2.5">${h.Fecha_Fin ? fechaDMA(h.Fecha_Fin) : (sigueInactivo ? "Vigente" : "—")}</td>
+          <td class="px-4 py-2.5 text-slate-600">${h.Motivo || "Inactivo"}</td>
           <td class="px-4 py-2.5">
             ${sigueInactivo ? `
-              <button type="button" onclick="cambiarEstadoCursoHermano('${escapeJsAttr(h.ID_Hermano)}', 'ACTIVO')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">
+              <button type="button" onclick="cambiarEstadoCursoHermano('${h.ID_Hermano}', 'ACTIVO')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">
                 Reactivar
               </button>
             ` : `<span class="text-slate-400 text-[11px]">—</span>`}
@@ -3625,15 +3557,15 @@ function renderMatriculados() {
 
     return `
       <tr class="hover:bg-slate-50">
-        <td class="px-4 py-2.5 font-mono text-slate-500">${escapeHtml(m.ID)}</td>
-        <td class="px-4 py-2.5 font-semibold">${escapeHtml(m.Nombres_Apellidos)}</td>
-        <td class="px-4 py-2.5">${escapeHtml(m.Obra)}</td>
+        <td class="px-4 py-2.5 font-mono text-slate-500">${m.ID}</td>
+        <td class="px-4 py-2.5 font-semibold">${m.Nombres_Apellidos}</td>
+        <td class="px-4 py-2.5">${m.Obra}</td>
         <td class="px-4 py-2.5">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeEst}">
-              ${escapeHtml(etiquetaEst)}
+              ${etiquetaEst}
             </span>
-            <select onchange="cambiarEstadoCursoHermano('${escapeJsAttr(m.ID)}', this.value)"
+            <select onchange="cambiarEstadoCursoHermano('${m.ID}', this.value)"
               class="border border-slate-300 rounded px-2 py-1 text-[11px] font-semibold bg-white text-slate-800">
               <option value="ACTIVO" ${opcionActual === "ACTIVO" ? "selected" : ""}>En curso: No (Activo)</option>
               <option value="SI" ${opcionActual === "SI" ? "selected" : ""}>En curso: Sí</option>
@@ -3642,7 +3574,7 @@ function renderMatriculados() {
           </div>
         </td>
         <td class="px-4 py-2.5">${faltasHtml}</td>
-        <td class="px-4 py-2.5 text-slate-600">${escapeHtml(motivoTexto)}</td>
+        <td class="px-4 py-2.5 text-slate-600">${motivoTexto}</td>
       </tr>
     `;
   }).join("");
@@ -3693,11 +3625,11 @@ function renderCandidatos() {
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-xs font-mono text-slate-400">${escapeHtml(m.ID)}</span>
-              <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(m.Nombres_Apellidos)}</h3>
-              <span class="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${escapeHtml(m.Obra)}</span>
+              <span class="text-xs font-mono text-slate-400">${m.ID}</span>
+              <h3 class="text-sm font-extrabold text-slate-900">${m.Nombres_Apellidos}</h3>
+              <span class="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${m.Obra}</span>
             </div>
-            <p class="text-xs font-semibold text-amber-800 mt-1">${escapeHtml(razon)}</p>
+            <p class="text-xs font-semibold text-amber-800 mt-1">${razon}</p>
           </div>
           <span class="text-[10px] font-extrabold uppercase bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full shrink-0">
             Candidato
@@ -3705,31 +3637,31 @@ function renderCandidatos() {
         </div>
 
         <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1.5">
-          <label for="cand-fecha-${escapeHtml(m.ID)}" class="block text-[11px] font-bold text-slate-600 uppercase">
+          <label for="cand-fecha-${m.ID}" class="block text-[11px] font-bold text-slate-600 uppercase">
             Fecha de inicio de bloqueo (viernes sugerido)
           </label>
           <input
             type="text"
-            id="cand-fecha-${escapeHtml(m.ID)}"
+            id="cand-fecha-${m.ID}"
             readonly
-            value="${escapeHtml(siguienteViernesDefault)}"
+            value="${siguienteViernesDefault}"
             class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold bg-white cursor-pointer"
           />
           <p class="text-[11px] text-slate-500">
-            Sugerido: siguiente viernes (${escapeHtml(fechaDMA(siguienteViernesDefault))}). Puedes cambiarlo antes de confirmar.
+            Sugerido: siguiente viernes (${fechaDMA(siguienteViernesDefault)}). Puedes cambiarlo antes de confirmar.
           </p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           <button
             type="button"
-            onclick="decidirCandidatoNoCurso('${escapeJsAttr(m.ID)}')"
+            onclick="decidirCandidatoNoCurso('${m.ID}')"
             class="w-full bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white text-xs font-bold py-2.5 px-3 rounded-lg transition shadow-sm">
             No curso (Queda apto)
           </button>
           <button
             type="button"
-            onclick="decidirCandidatoSiCurso('${escapeJsAttr(m.ID)}')"
+            onclick="decidirCandidatoSiCurso('${m.ID}')"
             class="w-full bg-red-700 hover:bg-red-800 active:bg-red-900 text-white text-xs font-bold py-2.5 px-3 rounded-lg transition shadow-sm">
             Sí entra a curso
           </button>
@@ -3813,7 +3745,11 @@ async function decidirCandidatoSiCurso(idHermano) {
   hermano.Motivo_Clases = motivo;
   hermano.Fecha_Curso = fechaCurso;
 
-  refrescarVistasEstadoHermano();
+  renderWidgetClases();
+  renderMatriculados();
+  renderCandidatos();
+  renderListaAsistencia();
+  renderDashboard();
 
   await enviarAccion({
     action: "setEstadoHermano",
@@ -3826,8 +3762,8 @@ async function decidirCandidatoSiCurso(idHermano) {
 }
 
 async function agregarHermano() {
-  const nombre = limpiarEspaciosTexto(document.getElementById("nuevo-nombre").value);
-  const obra = limpiarEspaciosTexto(document.getElementById("nuevo-obra").value);
+  const nombre = document.getElementById("nuevo-nombre").value.trim();
+  const obra = document.getElementById("nuevo-obra").value;
   const rawFechaMat = pickerFechaMatricula && pickerFechaMatricula.selectedDates && pickerFechaMatricula.selectedDates[0]
     ? fechaLocalIso(pickerFechaMatricula.selectedDates[0])
     : (document.getElementById("nuevo-fecha-matricula")?.value || "");
@@ -3891,11 +3827,11 @@ function renderWidgetMultas() {
       <div class="bg-white p-2.5 rounded-lg border border-amber-200 space-y-1.5 shadow-sm">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <p class="font-bold text-slate-900">${escapeHtml(g.nombre)}</p>
-            <p class="text-[10px] text-slate-500">${escapeHtml(g.id_hermano)} • ${escapeHtml(g.obra)} • Debe: <b class="text-amber-800">S/ ${g.total.toFixed(2)}</b></p>
+            <p class="font-bold text-slate-900">${g.nombre}</p>
+            <p class="text-[10px] text-slate-500">${g.id_hermano} • ${g.obra} • Debe: <b class="text-amber-800">S/ ${g.total.toFixed(2)}</b></p>
           </div>
           ${g.items.length > 1 ? `
-            <button type="button" onclick="pagarTodasMultasHermano('${escapeJsAttr(g.id_hermano)}')"
+            <button type="button" onclick="pagarTodasMultasHermano('${g.id_hermano}')"
               class="bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold px-2 py-1 rounded transition">
               Pagar todo
             </button>
@@ -3904,13 +3840,13 @@ function renderWidgetMultas() {
         <div class="space-y-1 pt-1 border-t border-slate-100">
           ${g.items.map(item => `
             <div class="flex items-center justify-between gap-1 text-[11px] bg-slate-50 px-2 py-1 rounded">
-              <span>${escapeHtml(fechaDMA(item.Fecha_Multa))} • S/ ${(Number(item.Monto) || 1).toFixed(2)}</span>
+              <span>${fechaDMA(item.Fecha_Multa)} • S/ ${(Number(item.Monto) || 1).toFixed(2)}</span>
               <div class="flex items-center gap-1">
-                <button type="button" onclick="pagarMultaPolo('${escapeJsAttr(item.ID_Multa)}')"
+                <button type="button" onclick="pagarMultaPolo('${item.ID_Multa}')"
                   class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
                   Pagar
                 </button>
-                <button type="button" onclick="anularMultaPolo('${escapeJsAttr(item.ID_Multa)}')"
+                <button type="button" onclick="anularMultaPolo('${item.ID_Multa}')"
                   class="bg-red-100 hover:bg-red-200 text-red-800 text-[10px] font-bold px-1.5 py-0.5 rounded">
                   Anular
                 </button>
@@ -3928,7 +3864,7 @@ function renderWidgetMultas() {
         <p class="text-[10px] font-bold text-slate-500 uppercase">Pagadas (${pagadas.length})</p>
         ${pagadas.slice(-5).reverse().map(p => `
           <div class="flex items-center justify-between text-[11px] text-slate-600 bg-white/70 px-2 py-1 rounded border border-slate-100">
-            <span>${escapeHtml(p.Nombres_Apellidos)} (${escapeHtml(fechaDMA(p.Fecha_Multa))})</span>
+            <span>${p.Nombres_Apellidos} (${fechaDMA(p.Fecha_Multa)})</span>
             <span class="font-bold text-emerald-700">S/ ${(Number(p.Monto) || 1).toFixed(2)}</span>
           </div>
         `).join("")}
@@ -3972,69 +3908,6 @@ async function anularMultaPolo(idMulta) {
   await enviarAccion({ action: "anularMultaPolo", id_multa: idMulta });
 }
 
-/* =========================================================
-   11. GRÁFICOS CONGREGACIONES VS CENTRAL Y POPUP AMPLIADO
-   ========================================================= */
-function obtenerDatosCongregacionesVsCentral(mes, fecha) {
-  const congClaves = [
-    { key: "NA", label: "NA", color: "#0284c7" },
-    { key: "LH", label: "LH", color: "#059669" },
-    { key: "SJL", label: "SJL", color: "#d97706" },
-    { key: "Belaunde", label: "Belaunde", color: "#ea580c" }
-  ];
-
-  const evangBase = (DB.evangelismo || []).filter(r => {
-    const m = mesClave(r.Anio_Mes, r.Fecha);
-    const f = claveFecha(r.Fecha);
-    if (mes !== "TODOS" && m !== mes) return false;
-    if (fecha !== "TODAS" && f !== fecha) return false;
-    return true;
-  });
-
-  const groupKey = mes === "TODOS" ? "MES" : "FECHA";
-  const getClave = (r) => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha);
-
-  const claves = [...new Set(evangBase.map(getClave).filter(Boolean))].sort();
-  const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
-
-  const mapearObraAbrev = (obraRaw) => {
-    const canon = normalizarObraTexto(obraRaw);
-    if (canon === "Nuevo Amanecer") return "NA";
-    if (canon === "Los Heraldos") return "LH";
-    if (canon === "SJL") return "SJL";
-    if (canon === "Belaunde") return "Belaunde";
-    if (canon === "Los Olivos") return "Central";
-    return "";
-  };
-
-  const evCongSeries = { NA: [], LH: [], SJL: [], Belaunde: [] };
-  const trCongSeries = { NA: [], LH: [], SJL: [], Belaunde: [] };
-  const evCentralDia = [];
-  const trCentralDia = [];
-
-  claves.forEach(c => {
-    const filasClave = evangBase.filter(r => getClave(r) === c);
-    const sumsEv = { NA: 0, LH: 0, SJL: 0, Belaunde: 0, Central: 0 };
-    const sumsTr = { NA: 0, LH: 0, SJL: 0, Belaunde: 0, Central: 0 };
-
-    filasClave.forEach(r => {
-      const abrev = mapearObraAbrev(r.Obra);
-      if (!abrev) return;
-      sumsEv[abrev] += (Number(r.Evangelizados) || 0);
-      sumsTr[abrev] += (Number(r.Tratados_Entregados) || 0);
-    });
-
-    congClaves.forEach(cc => {
-      evCongSeries[cc.key].push(sumsEv[cc.key]);
-      trCongSeries[cc.key].push(sumsTr[cc.key]);
-    });
-    evCentralDia.push(sumsEv.Central);
-    trCentralDia.push(sumsTr.Central);
-  });
-
-  return { labels, evCongSeries, trCongSeries, evCentralDia, trCentralDia };
-}
-
 function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieLinea, labelsArr, seriesCong4, lineaCentralDiaArr, colorLineaHex, areaLineaRgba, esPopup = false) {
   if (instanceRef) instanceRef.destroy();
   const canvasEl = document.getElementById(canvasId);
@@ -4064,7 +3937,7 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
   const fontTick = esEscritorio ? (esPopup ? 12 : 11) : 10;
   const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 10;
 
-  const suggestedMax = calcularTechoEjeY([...totalesApilados, ...safeCentralDia]);
+  const suggestedMax = calcularTechoEjeY([...totalesApilados, ...safeCentralDia], esPopup);
   const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const etiquetasEjecutivasPlugin = {
@@ -4192,36 +4065,6 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
   });
 }
 
-function renderizarGraficosCongregacionesVsCentral() {
-  const mes = document.getElementById("filtro-mes")?.value || "TODOS";
-  const fecha = document.getElementById("filtro-fecha")?.value || "TODAS";
-  const datos = obtenerDatosCongregacionesVsCentral(mes, fecha);
-
-  chartEvangMesCong = crearGraficoCongregacionesVsCentral(
-    "chart-evang-mes-cong",
-    chartEvangMesCong,
-    "Central (del día)",
-    datos.labels,
-    datos.evCongSeries,
-    datos.evCentralDia,
-    "#2563eb",
-    "rgba(37, 99, 235, 0.14)",
-    false
-  );
-
-  chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
-    "chart-tratados-mes-cong",
-    chartTratadosMesCong,
-    "Central (del día)",
-    datos.labels,
-    datos.trCongSeries,
-    datos.trCentralDia,
-    "#ea580c",
-    "rgba(234, 88, 12, 0.14)",
-    false
-  );
-}
-
 function crearGraficoTratadosBarrasYEvangLinea(canvasId, instanceRef, labelsArr, serieTrArr, serieEvArr, esPopup = false) {
   if (instanceRef) instanceRef.destroy();
   const canvasEl = document.getElementById(canvasId);
@@ -4229,7 +4072,7 @@ function crearGraficoTratadosBarrasYEvangLinea(canvasId, instanceRef, labelsArr,
 
   const safeTr = Array.isArray(serieTrArr) ? serieTrArr.map(v => Number(v) || 0) : [];
   const safeEv = Array.isArray(serieEvArr) ? serieEvArr.map(v => Number(v) || 0) : [];
-  const maxTr = calcularTechoEjeY(safeTr);
+  const maxTr = calcularTechoEjeY(safeTr, esPopup);
 
   const esEscritorio = !window.matchMedia || window.matchMedia("(min-width: 768px)").matches;
   const fontEtiqueta = esEscritorio ? (esPopup ? "bold 12px sans-serif" : "bold 11px sans-serif") : "bold 10px sans-serif";
@@ -4330,7 +4173,7 @@ function crearGraficoTratadosBarrasYEvangLinea(canvasId, instanceRef, labelsArr,
             usePointStyle: true,
             boxWidth: 10,
             boxHeight: 10,
-            padding: 12,
+            padding: 10,
             font: { size: fontLegend, weight: "600" }
           }
         },
@@ -4349,40 +4192,157 @@ function crearGraficoTratadosBarrasYEvangLinea(canvasId, instanceRef, labelsArr,
   });
 }
 
-let popupChartInstances = [];
-let popupTipoActual = null;
+function obtenerDatosCongregacionesVsCentral() {
+  const mes = document.getElementById("filtro-mes")?.value || "TODOS";
+  const groupKey = mes === "TODOS" ? "MES" : "FECHA";
 
-function destruirGraficosPopup() {
-  popupChartInstances.forEach(ch => {
-    try { ch.destroy(); } catch (e) {}
+  const registrosMes = (DB.evangelismo || []).filter(r => {
+    const m = mesClave(r.Anio_Mes, r.Fecha);
+    if (mes !== "TODOS" && m !== mes) return false;
+    return true;
   });
-  popupChartInstances = [];
+
+  const claves = [...new Set(
+    registrosMes
+      .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha))
+      .filter(Boolean)
+  )].sort();
+
+  const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
+
+  const congMap = [
+    { key: "NA", obra: "Nuevo Amanecer" },
+    { key: "LH", obra: "Los Heraldos" },
+    { key: "SJL", obra: "SJL" },
+    { key: "Belaunde", obra: "Belaunde" }
+  ];
+
+  const evCong = { NA: [], LH: [], SJL: [], Belaunde: [] };
+  const trCong = { NA: [], LH: [], SJL: [], Belaunde: [] };
+  const evCentralDia = [];
+  const trCentralDia = [];
+
+  claves.forEach(c => {
+    const regsClave = registrosMes.filter(r =>
+      (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === c
+    );
+
+    congMap.forEach(item => {
+      const evVal = regsClave
+        .filter(r => normalizarObraTexto(r.Obra) === item.obra)
+        .reduce((sum, r) => sum + (Number(r.Evangelizados) || 0), 0);
+      const trVal = regsClave
+        .filter(r => normalizarObraTexto(r.Obra) === item.obra)
+        .reduce((sum, r) => sum + (Number(r.Tratados_Entregados) || 0), 0);
+
+      evCong[item.key].push(evVal);
+      trCong[item.key].push(trVal);
+    });
+
+    const evLO = regsClave
+      .filter(r => normalizarObraTexto(r.Obra) === "Los Olivos")
+      .reduce((sum, r) => sum + (Number(r.Evangelizados) || 0), 0);
+    const trLO = regsClave
+      .filter(r => normalizarObraTexto(r.Obra) === "Los Olivos")
+      .reduce((sum, r) => sum + (Number(r.Tratados_Entregados) || 0), 0);
+
+    evCentralDia.push(evLO);
+    trCentralDia.push(trLO);
+  });
+
+  const subtituloTxt = mes === "TODOS"
+    ? "Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del periodo) • Todo el Año"
+    : `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del día) • Mes ${mes}`;
+
+  return {
+    labels,
+    evCong,
+    trCong,
+    evCentralDia,
+    trCentralDia,
+    subtituloTxt
+  };
 }
 
-function ajustarOrientacionPopupMovil() {
-  const card = document.getElementById("grafico-popup-card");
-  if (!card) return;
-  const esMovil = window.matchMedia && window.matchMedia("(max-width: 767px)").matches;
-  const esPortrait = window.matchMedia && window.matchMedia("(orientation: portrait)").matches;
-  if (esMovil && esPortrait) {
-    card.classList.add("auto-landscape-mobile");
-  } else {
-    card.classList.remove("auto-landscape-mobile");
-  }
+function renderizarGraficosCongregacionesVsCentral() {
+  const {
+    labels,
+    evCong,
+    trCong,
+    evCentralDia,
+    trCentralDia,
+    subtituloTxt
+  } = obtenerDatosCongregacionesVsCentral();
+
+  const subEv = document.getElementById("subtitulo-evang-mes-cong");
+  const subTr = document.getElementById("subtitulo-tratados-mes-cong");
+  if (subEv) subEv.textContent = subtituloTxt;
+  if (subTr) subTr.textContent = subtituloTxt;
+
+  chartEvangMesCong = crearGraficoCongregacionesVsCentral(
+    "chart-evang-mes-cong",
+    chartEvangMesCong,
+    "Central (del día)",
+    labels,
+    evCong,
+    evCentralDia,
+    "#2563eb",
+    "rgba(37, 99, 235, 0.14)",
+    false
+  );
+
+  chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
+    "chart-tratados-mes-cong",
+    chartTratadosMesCong,
+    "Central (del día)",
+    labels,
+    trCong,
+    trCentralDia,
+    "#ea580c",
+    "rgba(234, 88, 12, 0.14)",
+    false
+  );
 }
+
+/* =========================================================
+   11. VENTANA EMERGENTE (POPUP) AL PULSAR EL ÍCONO DEL OJO
+   ========================================================= */
+let popupChartsInstances = [];
+
+function destruirPopupCharts() {
+  popupChartsInstances.forEach(ch => {
+    try { if (ch) ch.destroy(); } catch (e) {}
+  });
+  popupChartsInstances = [];
+}
+
+function cerrarPopupGrafico() {
+  const backdrop = document.getElementById("grafico-popup-backdrop");
+  if (backdrop) backdrop.classList.remove("is-open");
+  destruirPopupCharts();
+  const body = document.getElementById("grafico-popup-body");
+  if (body) body.innerHTML = "";
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const backdrop = document.getElementById("grafico-popup-backdrop");
+    if (backdrop && backdrop.classList.contains("is-open")) {
+      cerrarPopupGrafico();
+    }
+  }
+});
 
 function abrirPopupGrafico(tipo) {
   const backdrop = document.getElementById("grafico-popup-backdrop");
   const tituloEl = document.getElementById("grafico-popup-titulo");
   const subtituloEl = document.getElementById("grafico-popup-subtitulo");
-  const bodyEl = document.getElementById("grafico-popup-body");
-  if (!backdrop || !bodyEl) return;
+  const body = document.getElementById("grafico-popup-body");
+  if (!backdrop || !body) return;
 
-  destruirGraficosPopup();
-  popupTipoActual = tipo;
+  destruirPopupCharts();
 
   const mes = document.getElementById("filtro-mes")?.value || "TODOS";
-  const fecha = document.getElementById("filtro-fecha")?.value || "TODAS";
   const obra = document.getElementById("filtro-obra")?.value || "TODAS";
   const matMap = construirMapaMatriculados();
 
@@ -4463,152 +4423,150 @@ function abrirPopupGrafico(tipo) {
     return base > 0 ? Math.round((pVal / base) * 100) : 0;
   });
 
-  const etiquetaFiltro = `Periodo: ${mes === "TODOS" ? "Todo 2026" : mes} • Obra: ${obra === "TODAS" ? "Total ADALPE" : obra}`;
-  if (subtituloEl) subtituloEl.textContent = etiquetaFiltro;
+  const ctxFiltroTxt = `Obra: ${obra === "TODAS" ? "Total ADALPE" : obra} • Periodo: ${mes === "TODOS" ? "Todo el Año 2026" : mes}`;
+  if (subtituloEl) subtituloEl.textContent = ctxFiltroTxt;
 
   if (tipo === "lineas_3") {
     if (tituloEl) tituloEl.textContent = "Estadística de Líneas (Hermanos Presentes, Evangelizados y Tratados)";
-    bodyEl.innerHTML = `
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 h-full min-h-[260px]">
-        <div class="p-2.5 sm:p-3 rounded-xl border border-emerald-200 bg-white flex flex-col min-h-[210px]">
-          <p class="text-xs font-extrabold text-emerald-800 mb-1">Hermanos Presentes</p>
-          <div class="flex-1 min-h-0"><canvas id="popup-canvas-hermanos"></canvas></div>
+    const estH = document.getElementById("linea-estado-hermanos")?.textContent || "—";
+    const estE = document.getElementById("linea-estado-evang")?.textContent || "—";
+    const estT = document.getElementById("linea-estado-tratados")?.textContent || "—";
+
+    body.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1 min-h-[24rem]">
+        <div class="p-3.5 rounded-xl border border-emerald-200 bg-white flex flex-col">
+          <p class="text-sm font-extrabold text-emerald-800">Hermanos Presentes</p>
+          <p class="text-xs font-semibold text-slate-600 mb-2">${estH}</p>
+          <div class="flex-1 min-h-[18rem]"><canvas id="popup-canvas-hermanos"></canvas></div>
         </div>
-        <div class="p-2.5 sm:p-3 rounded-xl border border-blue-200 bg-white flex flex-col min-h-[210px]">
-          <p class="text-xs font-extrabold text-blue-800 mb-1">Evangelizados</p>
-          <div class="flex-1 min-h-0"><canvas id="popup-canvas-evang"></canvas></div>
+        <div class="p-3.5 rounded-xl border border-blue-200 bg-white flex flex-col">
+          <p class="text-sm font-extrabold text-blue-800">Evangelizados</p>
+          <p class="text-xs font-semibold text-slate-600 mb-2">${estE}</p>
+          <div class="flex-1 min-h-[18rem]"><canvas id="popup-canvas-evang"></canvas></div>
         </div>
-        <div class="p-2.5 sm:p-3 rounded-xl border border-orange-200 bg-white flex flex-col min-h-[210px]">
-          <p class="text-xs font-extrabold text-orange-800 mb-1">Tratados Entregados</p>
-          <div class="flex-1 min-h-0"><canvas id="popup-canvas-tratados"></canvas></div>
+        <div class="p-3.5 rounded-xl border border-orange-200 bg-white flex flex-col">
+          <p class="text-sm font-extrabold text-orange-800">Tratados Entregados</p>
+          <p class="text-xs font-semibold text-slate-600 mb-2">${estT}</p>
+          <div class="flex-1 min-h-[18rem]"><canvas id="popup-canvas-tratados"></canvas></div>
         </div>
       </div>
     `;
+
     backdrop.classList.add("is-open");
-    ajustarOrientacionPopupMovil();
-    requestAnimationFrame(() => {
-      popupChartInstances.push(crearGraficoHermanosConApoyo("popup-canvas-hermanos", null, seriePres, serieVan, serieCong, labels, true));
-      popupChartInstances.push(crearGraficoLineaConApoyo("popup-canvas-evang", null, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan, true));
-      popupChartInstances.push(crearGraficoLineaConApoyo("popup-canvas-tratados", null, "Tratados", serieTr, "#f97316", labels, serieTieneVan, true));
-    });
+
+    popupChartsInstances.push(
+      crearGraficoHermanosConApoyo("popup-canvas-hermanos", null, seriePres, serieVan, serieCong, labels, true),
+      crearGraficoLineaConApoyo("popup-canvas-evang", null, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan, true),
+      crearGraficoLineaConApoyo("popup-canvas-tratados", null, "Tratados", serieTr, "#f97316", labels, serieTieneVan, true)
+    );
     return;
   }
 
   if (tipo === "asistencia") {
     if (tituloEl) tituloEl.textContent = "Evolución de Asistencia";
-    bodyEl.innerHTML = `
-      <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 h-full min-h-[260px] flex flex-col">
-        <div class="flex-1 min-h-0"><canvas id="popup-canvas-single"></canvas></div>
-      </div>
-    `;
+    body.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 flex-1 min-h-[24rem]"><canvas id="popup-canvas-single"></canvas></div>`;
     backdrop.classList.add("is-open");
-    ajustarOrientacionPopupMovil();
-    requestAnimationFrame(() => {
-      const ch = new Chart(document.getElementById("popup-canvas-single"), {
-        type: "bar",
-        data: {
-          labels,
-          datasets: [
-            { type: "line", label: "% Efectiva", data: seriePctEfectiva, borderColor: "#0f172a", backgroundColor: "#0f172a", borderWidth: 2.2, pointRadius: 4, tension: 0.2, yAxisID: "y1", order: 0 },
-            { type: "bar", label: "Presentes", data: seriePres, backgroundColor: "#16a34a", borderRadius: 4, yAxisID: "y", order: 1 },
-            { type: "bar", label: "Justif.", data: serieJust, backgroundColor: "#f59e0b", borderRadius: 4, yAxisID: "y", order: 2 },
-            { type: "bar", label: "Injust.", data: serieInj, backgroundColor: "#dc2626", borderRadius: 4, yAxisID: "y", order: 3 }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 12, weight: "600" }, color: "#334155" } },
-            y: { stacked: true, beginAtZero: true, position: "left", ticks: { precision: 0, font: { size: 12 } } },
-            y1: { beginAtZero: true, min: 0, max: 100, position: "right", grid: { drawOnChartArea: false }, ticks: { font: { size: 12, weight: "600" }, callback: v => `${v}%` } }
+
+    const ch = new Chart(document.getElementById("popup-canvas-single"), {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          {
+            type: "line",
+            label: "% Efectiva",
+            data: seriePctEfectiva,
+            borderColor: "#0f172a",
+            backgroundColor: "#0f172a",
+            borderWidth: 2.5,
+            pointRadius: 4.5,
+            tension: 0.2,
+            yAxisID: "y1",
+            order: 0
           },
-          plugins: {
-            legend: { display: true, position: "bottom", labels: { font: { size: 12, weight: "600" } } },
-            tooltip: { backgroundColor: "#0f172a", padding: 10 }
+          { type: "bar", label: "Presentes", data: seriePres, backgroundColor: "#16a34a", borderRadius: 4, yAxisID: "y", order: 1 },
+          { type: "bar", label: "Justif.", data: serieJust, backgroundColor: "#f59e0b", borderRadius: 4, yAxisID: "y", order: 2 },
+          { type: "bar", label: "Injust.", data: serieInj, backgroundColor: "#dc2626", borderRadius: 4, yAxisID: "y", order: 3 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { font: { size: 12, weight: "600" } } },
+          y: { stacked: true, beginAtZero: true, position: "left", ticks: { precision: 0, font: { size: 12 } } },
+          y1: { beginAtZero: true, min: 0, max: 100, position: "right", grid: { drawOnChartArea: false }, ticks: { font: { size: 12, weight: "600" }, callback: v => `${v}%` } }
+        },
+        plugins: {
+          legend: { position: "bottom", labels: { font: { size: 12, weight: "600" } } },
+          tooltip: {
+            backgroundColor: "#0f172a",
+            padding: 12,
+            callbacks: {
+              label: (ctx) => ctx.dataset.yAxisID === "y1"
+                ? `${ctx.dataset.label}: ${ctx.parsed.y}%`
+                : `${ctx.dataset.label}: ${ctx.parsed.y}`
+            }
           }
         }
-      });
-      popupChartInstances.push(ch);
+      }
     });
+    popupChartsInstances.push(ch);
     return;
   }
 
   if (tipo === "evangelismo") {
     if (tituloEl) tituloEl.textContent = "Evangelizados y Tratados";
-    bodyEl.innerHTML = `
-      <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 h-full min-h-[260px] flex flex-col">
-        <div class="flex-1 min-h-0"><canvas id="popup-canvas-single"></canvas></div>
-      </div>
-    `;
+    body.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 flex-1 min-h-[24rem]"><canvas id="popup-canvas-single"></canvas></div>`;
     backdrop.classList.add("is-open");
-    ajustarOrientacionPopupMovil();
-    requestAnimationFrame(() => {
-      popupChartInstances.push(crearGraficoTratadosBarrasYEvangLinea("popup-canvas-single", null, labels, serieTr, serieEv, true));
-    });
+
+    const ch = crearGraficoTratadosBarrasYEvangLinea("popup-canvas-single", null, labels, serieTr, serieEv, true);
+    popupChartsInstances.push(ch);
     return;
   }
 
   if (tipo === "bullet") {
     if (tituloEl) tituloEl.textContent = "Asistencia Efectiva (Bullet)";
-    bodyEl.innerHTML = `
-      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 h-full min-h-[240px] flex flex-col justify-center">
-        <div class="h-44 sm:h-52 w-full"><canvas id="popup-canvas-bullet"></canvas></div>
-      </div>
-    `;
+    body.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 flex-1 min-h-[22rem]"><canvas id="popup-canvas-single"></canvas></div>`;
     backdrop.classList.add("is-open");
-    ajustarOrientacionPopupMovil();
-    requestAnimationFrame(() => {
-      popupChartInstances.push(crearBulletAsistenciaEfectiva("popup-canvas-bullet", null, presBullet, habBullet, pctBullet, detalleBullet));
-    });
+
+    const ch = crearBulletAsistenciaEfectiva("popup-canvas-single", null, presBullet, habBullet, pctBullet, detalleBullet);
+    popupChartsInstances.push(ch);
     return;
   }
 
   if (tipo === "evang_mes_cong" || tipo === "tratados_mes_cong") {
-    const esEvang = tipo === "evang_mes_cong";
-    const datosCong = obtenerDatosCongregacionesVsCentral(mes, fecha);
-    if (tituloEl) tituloEl.textContent = esEvang ? "Evangelizados en el mes" : "Tratados entregados en el mes";
-    bodyEl.innerHTML = `
-      <div class="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 h-full min-h-[260px] flex flex-col">
-        <div class="flex-1 min-h-0"><canvas id="popup-canvas-single"></canvas></div>
-      </div>
-    `;
+    const {
+      labels: lblCong,
+      evCong,
+      trCong,
+      evCentralDia,
+      trCentralDia,
+      subtituloTxt
+    } = obtenerDatosCongregacionesVsCentral();
+
+    const esEv = tipo === "evang_mes_cong";
+    if (tituloEl) {
+      tituloEl.textContent = esEv
+        ? "Evangelizados en el mes (Congregaciones vs. Central)"
+        : "Tratados entregados en el mes (Congregaciones vs. Central)";
+    }
+    if (subtituloEl) subtituloEl.textContent = subtituloTxt;
+
+    body.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 flex-1 min-h-[24rem]"><canvas id="popup-canvas-single"></canvas></div>`;
     backdrop.classList.add("is-open");
-    ajustarOrientacionPopupMovil();
-    requestAnimationFrame(() => {
-      popupChartInstances.push(crearGraficoCongregacionesVsCentral(
-        "popup-canvas-single",
-        null,
-        "Central (del día)",
-        datosCong.labels,
-        esEvang ? datosCong.evCongSeries : datosCong.trCongSeries,
-        esEvang ? datosCong.evCentralDia : datosCong.trCentralDia,
-        esEvang ? "#2563eb" : "#ea580c",
-        esEvang ? "rgba(37, 99, 235, 0.14)" : "rgba(234, 88, 12, 0.14)",
-        true
-      ));
-    });
+
+    const ch = crearGraficoCongregacionesVsCentral(
+      "popup-canvas-single",
+      null,
+      "Central (del día)",
+      lblCong,
+      esEv ? evCong : trCong,
+      esEv ? evCentralDia : trCentralDia,
+      esEv ? "#2563eb" : "#ea580c",
+      esEv ? "rgba(37, 99, 235, 0.14)" : "rgba(234, 88, 12, 0.14)",
+      true
+    );
+    popupChartsInstances.push(ch);
   }
 }
-
-function cerrarPopupGrafico() {
-  const backdrop = document.getElementById("grafico-popup-backdrop");
-  const card = document.getElementById("grafico-popup-card");
-  destruirGraficosPopup();
-  popupTipoActual = null;
-  if (card) card.classList.remove("auto-landscape-mobile");
-  if (backdrop) backdrop.classList.remove("is-open");
-}
-
-window.addEventListener("resize", () => {
-  const backdrop = document.getElementById("grafico-popup-backdrop");
-  if (backdrop && backdrop.classList.contains("is-open")) {
-    ajustarOrientacionPopupMovil();
-  }
-});
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    cerrarPopupGrafico();
-  }
-});
