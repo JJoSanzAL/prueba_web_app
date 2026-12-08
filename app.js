@@ -2861,31 +2861,15 @@ function detectarNoSalioEnRegistro(reg) {
 
 function obtenerClasesBordeDerechoTarjeta(codigo) {
   if (codigo === 1) {
-    return {
-      cardCls: "bg-white border border-slate-200/90 border-r-[6px] border-r-emerald-600 hover:bg-emerald-50/20",
-      badgeEstadoCls: "bg-emerald-100 text-emerald-800 border-emerald-300",
-      badgeEstadoTxt: "Presente"
-    };
+    return "bg-white border border-slate-200/90 border-l-[6px] border-l-emerald-600 hover:bg-emerald-50/20";
   }
   if (codigo === 2) {
-    return {
-      cardCls: "bg-amber-50/25 border border-amber-200/80 border-r-[6px] border-r-amber-500 hover:bg-amber-50/45",
-      badgeEstadoCls: "bg-amber-100 text-amber-800 border-amber-300",
-      badgeEstadoTxt: "Justificado"
-    };
+    return "bg-amber-50/25 border border-amber-200/80 border-l-[6px] border-l-amber-500 hover:bg-amber-50/45";
   }
   if (codigo === 0) {
-    return {
-      cardCls: "bg-orange-50/25 border border-orange-200/80 border-r-[6px] border-r-orange-600 hover:bg-orange-50/45",
-      badgeEstadoCls: "bg-orange-100 text-orange-800 border-orange-300",
-      badgeEstadoTxt: "Injustificado"
-    };
+    return "bg-orange-50/25 border border-orange-200/80 border-l-[6px] border-l-orange-600 hover:bg-orange-50/45";
   }
-  return {
-    cardCls: "bg-white border border-slate-200/90 border-r-[6px] border-r-slate-300 hover:bg-slate-50",
-    badgeEstadoCls: "bg-slate-100 text-slate-500 border-slate-200",
-    badgeEstadoTxt: "Pendiente"
-  };
+  return "bg-white border border-slate-200/90 border-l-[6px] border-l-slate-300 hover:bg-slate-50";
 }
 
 function renderCuadrosSalioPoloHtml(idHermano, st, bloqueado) {
@@ -2897,17 +2881,17 @@ function renderCuadrosSalioPoloHtml(idHermano, st, bloqueado) {
     if (!esPresente) {
       return `
         <div class="flex flex-col items-center select-none">
-          <div class="w-9 h-9 md:w-10 md:h-10 rounded-md border border-slate-300 bg-slate-100 text-slate-400 font-extrabold text-sm flex items-center justify-center">
+          <div class="w-7 h-7 md:w-8 md:h-8 rounded border border-slate-300 bg-slate-100 text-slate-400 font-extrabold text-xs flex items-center justify-center">
             –
           </div>
-          <span class="text-[10px] font-semibold text-slate-400 mt-0.5 leading-none">${tituloLabel}</span>
+          <span class="text-[9px] font-semibold text-slate-400 mt-0.5 leading-none">${tituloLabel}</span>
         </div>
       `;
     }
 
     const boxCls = marcadoX
-      ? "bg-red-50 border-2 border-red-500 text-red-600 shadow-xs"
-      : "bg-white border-2 border-slate-300 text-transparent hover:border-slate-400";
+      ? "bg-red-50 border border-red-500 text-red-600 shadow-2xs"
+      : "bg-white border border-slate-300 text-transparent hover:border-slate-400";
 
     const disabledAttr = bloqueado ? "disabled" : "";
     const cursorCls = bloqueado ? "cursor-default opacity-85" : "cursor-pointer active:scale-95 transition";
@@ -2920,16 +2904,16 @@ function renderCuadrosSalioPoloHtml(idHermano, st, bloqueado) {
           onclick="${onClickFn}('${idHermano}')"
           aria-pressed="${marcadoX ? "true" : "false"}"
           title="${marcadoX ? `Quitar X de ${tituloLabel}` : `Marcar X en ${tituloLabel}`}"
-          class="w-9 h-9 md:w-10 md:h-10 rounded-md font-black text-lg md:text-xl flex items-center justify-center ${boxCls} ${cursorCls}">
+          class="w-7 h-7 md:w-8 md:h-8 rounded font-black text-sm md:text-base flex items-center justify-center ${boxCls} ${cursorCls}">
           ${marcadoX ? "✕" : "·"}
         </button>
-        <span class="text-[10px] font-bold ${marcadoX ? "text-red-700" : "text-slate-600"} mt-0.5 leading-none">${tituloLabel}</span>
+        <span class="text-[9px] font-bold ${marcadoX ? "text-red-700" : "text-slate-600"} mt-0.5 leading-none">${tituloLabel}</span>
       </div>
     `;
   };
 
   return `
-    <div class="inline-flex items-start gap-2 shrink-0">
+    <div class="inline-flex items-start gap-1.5 shrink-0">
       ${renderCuadro("salio", "Salio", noSalio, "toggleNoSalio")}
       ${renderCuadro("polo", "Polo", sinPolo, "toggleSinPoloCuadro")}
     </div>
@@ -3068,6 +3052,10 @@ function renderListaAsistencia() {
     return obraFiltro === "TODAS" || normalizarObraTexto(obraEnFecha) === obraFiltro;
   });
   const container = document.getElementById("lista-asistencia-body");
+  if (container) {
+    container.classList.remove("divide-y", "divide-slate-100");
+    container.classList.add("space-y-2");
+  }
 
   container.innerHTML = lista.map(m => {
     const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
@@ -3098,7 +3086,7 @@ function renderListaAsistencia() {
     const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
 
     const codigoVisual = bloqueadoHermano ? null : st.codigo;
-    const bordeInfo = obtenerClasesBordeDerechoTarjeta(codigoVisual);
+    const bordeCardCls = obtenerClasesBordeDerechoTarjeta(codigoVisual);
     const cuadrosSalioPoloHtml = renderCuadrosSalioPoloHtml(m.ID, st, bloqueado);
 
     let controlesInferioresHtml = "";
@@ -3177,29 +3165,21 @@ function renderListaAsistencia() {
     }
 
     return `
-      <div class="px-4 sm:px-5 py-3 rounded-lg transition ${bordeInfo.cardCls}">
+      <div class="px-3.5 sm:px-5 py-3 rounded-lg transition ${bordeCardCls}">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
-          <!-- Fila superior en celular (nombre + cuadritos a la altura del nombre) / izquierda en PC -->
           <div class="flex items-center justify-between gap-3 min-w-0 flex-1">
-            <div class="min-w-0">
-              <div class="flex items-center flex-wrap gap-y-0.5">
-                <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
-                <span class="text-sm font-bold text-slate-800">${m.Nombres_Apellidos}</span>
-                <span class="ml-2 text-[11px] text-slate-500">(${obraEnFecha})</span>
-                ${badgeCurso}
-              </div>
-              <span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded border ${bordeInfo.badgeEstadoCls}">
-                ${bordeInfo.badgeEstadoTxt}
-              </span>
+            <div class="min-w-0 flex items-center flex-wrap gap-y-0.5">
+              <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
+              <span class="text-sm font-bold text-slate-800">${m.Nombres_Apellidos}</span>
+              <span class="ml-2 text-[11px] text-slate-500">(${obraEnFecha})</span>
+              ${badgeCurso}
             </div>
 
-            <!-- Cuadritos en celular a la altura del nombre -->
             <div class="md:hidden shrink-0">
               ${cuadrosSalioPoloHtml}
             </div>
           </div>
 
-          <!-- Controles de estado, Van y sede -->
           <div class="flex flex-wrap items-center gap-2 md:justify-end">
             ${bloqueado ? `<div class="hidden md:inline-flex">${cuadrosSalioPoloHtml}</div>` : ""}
             ${controlesInferioresHtml}
