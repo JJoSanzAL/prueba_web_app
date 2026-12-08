@@ -33,6 +33,32 @@ let subtabMatriculadosActual = "activos";
 window.resumenCopiar = "";
 const vanSvgImageCache = {};
 
+let ultimoEstadoGraficosWeb = {
+  contextoTxt: "",
+  labels: [],
+  seriePres: [],
+  serieVan: [],
+  serieCong: [],
+  serieTieneVan: [],
+  serieJust: [],
+  serieInj: [],
+  serieEv: [],
+  serieTr: [],
+  seriePctEfectiva: [],
+  presBullet: 0,
+  habBullet: 0,
+  pctBullet: 0,
+  detalleBullet: "",
+  congregaciones: null
+};
+
+function sincronizarEstadoGraficosWeb(parcial) {
+  ultimoEstadoGraficosWeb = {
+    ...ultimoEstadoGraficosWeb,
+    ...(parcial || {})
+  };
+}
+
 function getUrlActiva() {
   return URL_SCRIPT_FIJA;
 }
@@ -1253,7 +1279,6 @@ function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
   }
 }
 
-
 function calcularTechoEjeY(valores, esPopup = false) {
   const nums = (Array.isArray(valores) ? valores : [])
     .map(v => Number(v))
@@ -1807,6 +1832,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
     plugins: [bulletPlugin]
   });
 }
+
 function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, tieneVanArr) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -2398,6 +2424,28 @@ function renderDashboard() {
       ? `Total: ${presBullet} de ${habBullet} hab.`
       : `Prom: ${presBullet} de ${habBullet} hab.`);
 
+  const mesLabelTxt = mes === "TODOS" ? "Todo el Año 2026" : mes;
+  const obraLabelTxt = obra === "TODAS" ? "Total ADALPE" : obra;
+  const fechaLabelTxt = fecha === "TODAS" ? "Todas las semanas" : fechaDMA(fecha);
+
+  sincronizarEstadoGraficosWeb({
+    contextoTxt: `Obra: ${obraLabelTxt} • Periodo: ${mesLabelTxt} • Semana: ${fechaLabelTxt}`,
+    labels: [...labels],
+    seriePres: [...seriePres],
+    serieVan: [...serieVan],
+    serieCong: [...serieCong],
+    serieTieneVan: [...serieTieneVan],
+    serieJust: [...serieJust],
+    serieInj: [...serieInj],
+    serieEv: [...serieEv],
+    serieTr: [...serieTr],
+    seriePctEfectiva: [...seriePctEfectiva],
+    presBullet,
+    habBullet,
+    pctBullet,
+    detalleBullet
+  });
+
   const donaEmpty = document.getElementById("dona-empty-msg");
   if (chartDona) chartDona.destroy();
   if (presBullet > 0 || habBullet > 0 || just > 0 || inj > 0 || vis > 0) {
@@ -2956,7 +3004,7 @@ function renderListaAsistencia() {
     const sedeActual = st.sedeAsistencia || sedeBase;
     const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
 
-let controlesHtml = "";
+    let controlesHtml = "";
 
     if (bloqueado) {
       const partesBloqueo = [];
@@ -4274,6 +4322,27 @@ function renderizarGraficosCongregacionesVsCentral() {
     subtituloTxt
   } = obtenerDatosCongregacionesVsCentral();
 
+  sincronizarEstadoGraficosWeb({
+    congregaciones: {
+      labels: [...labels],
+      evCong: {
+        NA: [...evCong.NA],
+        LH: [...evCong.LH],
+        SJL: [...evCong.SJL],
+        Belaunde: [...evCong.Belaunde]
+      },
+      trCong: {
+        NA: [...trCong.NA],
+        LH: [...trCong.LH],
+        SJL: [...trCong.SJL],
+        Belaunde: [...trCong.Belaunde]
+      },
+      evCentralDia: [...evCentralDia],
+      trCentralDia: [...trCentralDia],
+      subtituloTxt
+    }
+  });
+
   const subEv = document.getElementById("subtitulo-evang-mes-cong");
   const subTr = document.getElementById("subtitulo-tratados-mes-cong");
   if (subEv) subEv.textContent = subtituloTxt;
@@ -4342,89 +4411,21 @@ function abrirPopupGrafico(tipo) {
 
   destruirPopupCharts();
 
-  const mes = document.getElementById("filtro-mes")?.value || "TODOS";
-  const obra = document.getElementById("filtro-obra")?.value || "TODAS";
-  const matMap = construirMapaMatriculados();
+  const estado = ultimoEstadoGraficosWeb || {};
+  const labels = Array.isArray(estado.labels) ? estado.labels : [];
+  const seriePres = Array.isArray(estado.seriePres) ? estado.seriePres : [];
+  const serieVan = Array.isArray(estado.serieVan) ? estado.serieVan : [];
+  const serieCong = Array.isArray(estado.serieCong) ? estado.serieCong : [];
+  const serieTieneVan = Array.isArray(estado.serieTieneVan) ? estado.serieTieneVan : [];
+  const serieJust = Array.isArray(estado.serieJust) ? estado.serieJust : [];
+  const serieInj = Array.isArray(estado.serieInj) ? estado.serieInj : [];
+  const serieEv = Array.isArray(estado.serieEv) ? estado.serieEv : [];
+  const serieTr = Array.isArray(estado.serieTr) ? estado.serieTr : [];
+  const seriePctEfectiva = Array.isArray(estado.seriePctEfectiva) ? estado.seriePctEfectiva : [];
 
-  const asisPeriodo = DB.asistencia.filter(r => {
-    const m = mesClave(r.Anio_Mes, r.Fecha);
-    if (mes !== "TODOS" && m !== mes) return false;
-    if (obra === "TODAS") return true;
-    const obraOrigen = obtenerOrigenRegistroAsis(r, matMap);
-    const sedeEfectiva = obtenerSedeAsistenciaNormalizada(r);
-    return obraOrigen === obra || sedeEfectiva === obra;
-  });
-
-  const evangPeriodo = DB.evangelismo.filter(r => {
-    const m = mesClave(r.Anio_Mes, r.Fecha);
-    if (mes !== "TODOS" && m !== mes) return false;
-    if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
-    return true;
-  });
-
-  const groupKey = mes === "TODOS" ? "MES" : "FECHA";
-  const coincideClave = (r, c) => (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === c;
-
-  const claves = [...new Set([
-    ...asisPeriodo.map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)),
-    ...evangPeriodo.map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha))
-  ].filter(Boolean))].sort();
-
-  const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
-
-  const desglosesPorClave = claves.map(c => {
-    const regsClave = DB.asistencia.filter(r => coincideClave(r, c));
-    return desglosarPresenciaEnRegistros(regsClave, obra, matMap);
-  });
-
-  const seriePres = desglosesPorClave.map(d => d.propios);
-  const serieVan = desglosesPorClave.map(d => d.enVan);
-  const serieCong = desglosesPorClave.map(d => d.otraCongregacion);
-  const serieTieneVan = desglosesPorClave.map(d => d.enVan > 0);
-
-  const serieJust = claves.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) &&
-    (obra === "TODAS" || obtenerOrigenRegistroAsis(r, matMap) === obra) &&
-    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    parsearCodigoAsistencia(r) === 2
-  ).length);
-
-  const serieInj = claves.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) &&
-    (obra === "TODAS" || obtenerOrigenRegistroAsis(r, matMap) === obra) &&
-    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    parsearCodigoAsistencia(r) === 0
-  ).length);
-
-  const serieEv = claves.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0));
-
-  const serieTr = claves.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
-
-  const serieHabilitados = claves.map(c => {
-    const fechaRef = groupKey === "FECHA"
-      ? c
-      : (DB.asistencia.filter(r => mesClave(r.Anio_Mes, r.Fecha) === c).map(r => claveFecha(r.Fecha)).sort().pop() || `${c}-28`);
-    return DB.matriculados.filter(m =>
-      (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra) &&
-      estaMatriculadoEnFecha(m, fechaRef) &&
-      !estaInactivoEnFecha(m, fechaRef) &&
-      !estaBloqueadoEnFecha(m, fechaRef)
-    ).length;
-  });
-
-  const seriePctEfectiva = claves.map((c, idx) => {
-    const hab = serieHabilitados[idx] || 0;
-    const pVal = seriePres[idx] || 0;
-    const base = hab > 0 ? hab : (pVal + (serieJust[idx] || 0) + (serieInj[idx] || 0));
-    return base > 0 ? Math.round((pVal / base) * 100) : 0;
-  });
-
-  const ctxFiltroTxt = `Obra: ${obra === "TODAS" ? "Total ADALPE" : obra} • Periodo: ${mes === "TODOS" ? "Todo el Año 2026" : mes}`;
-  if (subtituloEl) subtituloEl.textContent = ctxFiltroTxt;
+  if (subtituloEl && estado.contextoTxt) {
+    subtituloEl.textContent = estado.contextoTxt;
+  }
 
   if (tipo === "lineas_3") {
     if (tituloEl) tituloEl.textContent = "Estadística de Líneas (Hermanos Presentes, Evangelizados y Tratados)";
@@ -4455,9 +4456,9 @@ function abrirPopupGrafico(tipo) {
     backdrop.classList.add("is-open");
 
     popupChartsInstances.push(
-      crearGraficoHermanosConApoyo("popup-canvas-hermanos", null, seriePres, serieVan, serieCong, labels, true),
-      crearGraficoLineaConApoyo("popup-canvas-evang", null, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan, true),
-      crearGraficoLineaConApoyo("popup-canvas-tratados", null, "Tratados", serieTr, "#f97316", labels, serieTieneVan, true)
+      crearGraficoHermanosConApoyo("popup-canvas-hermanos", null, seriePres, serieVan, serieCong, labels, false),
+      crearGraficoLineaConApoyo("popup-canvas-evang", null, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan, false),
+      crearGraficoLineaConApoyo("popup-canvas-tratados", null, "Tratados", serieTr, "#f97316", labels, serieTieneVan, false)
     );
     return;
   }
@@ -4478,8 +4479,9 @@ function abrirPopupGrafico(tipo) {
             data: seriePctEfectiva,
             borderColor: "#0f172a",
             backgroundColor: "#0f172a",
-            borderWidth: 2.5,
-            pointRadius: 4.5,
+            borderWidth: 2,
+            pointRadius: 3.5,
+            pointHoverRadius: 5,
             tension: 0.2,
             yAxisID: "y1",
             order: 0
@@ -4493,15 +4495,15 @@ function abrirPopupGrafico(tipo) {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { stacked: true, grid: { display: false }, ticks: { font: { size: 12, weight: "600" } } },
-          y: { stacked: true, beginAtZero: true, position: "left", ticks: { precision: 0, font: { size: 12 } } },
-          y1: { beginAtZero: true, min: 0, max: 100, position: "right", grid: { drawOnChartArea: false }, ticks: { font: { size: 12, weight: "600" }, callback: v => `${v}%` } }
+          x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10, weight: "600" }, color: "#475569" } },
+          y: { stacked: true, beginAtZero: true, position: "left", grid: { color: "rgba(148, 163, 184, 0.16)" }, ticks: { precision: 0, font: { size: 10 }, color: "#475569" } },
+          y1: { beginAtZero: true, min: 0, max: 100, position: "right", grid: { drawOnChartArea: false }, ticks: { font: { size: 10, weight: "600" }, color: "#0f172a", callback: v => `${v}%` } }
         },
         plugins: {
-          legend: { position: "bottom", labels: { font: { size: 12, weight: "600" } } },
+          legend: { display: true, position: "bottom", labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 10, weight: "600" } } },
           tooltip: {
             backgroundColor: "#0f172a",
-            padding: 12,
+            padding: 10,
             callbacks: {
               label: (ctx) => ctx.dataset.yAxisID === "y1"
                 ? `${ctx.dataset.label}: ${ctx.parsed.y}%`
@@ -4520,7 +4522,7 @@ function abrirPopupGrafico(tipo) {
     body.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 flex-1 min-h-[24rem]"><canvas id="popup-canvas-single"></canvas></div>`;
     backdrop.classList.add("is-open");
 
-    const ch = crearGraficoTratadosBarrasYEvangLinea("popup-canvas-single", null, labels, serieTr, serieEv, true);
+    const ch = crearGraficoTratadosBarrasYEvangLinea("popup-canvas-single", null, labels, serieTr, serieEv, false);
     popupChartsInstances.push(ch);
     return;
   }
@@ -4530,20 +4532,21 @@ function abrirPopupGrafico(tipo) {
     body.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 flex-1 min-h-[22rem]"><canvas id="popup-canvas-single"></canvas></div>`;
     backdrop.classList.add("is-open");
 
-    const ch = crearBulletAsistenciaEfectiva("popup-canvas-single", null, presBullet, habBullet, pctBullet, detalleBullet);
+    const ch = crearBulletAsistenciaEfectiva(
+      "popup-canvas-single",
+      null,
+      estado.presBullet,
+      estado.habBullet,
+      estado.pctBullet,
+      estado.detalleBullet
+    );
     popupChartsInstances.push(ch);
     return;
   }
 
   if (tipo === "evang_mes_cong" || tipo === "tratados_mes_cong") {
-    const {
-      labels: lblCong,
-      evCong,
-      trCong,
-      evCentralDia,
-      trCentralDia,
-      subtituloTxt
-    } = obtenerDatosCongregacionesVsCentral();
+    const congData = estado.congregaciones;
+    if (!congData) return;
 
     const esEv = tipo === "evang_mes_cong";
     if (tituloEl) {
@@ -4551,7 +4554,9 @@ function abrirPopupGrafico(tipo) {
         ? "Evangelizados en el mes (Congregaciones vs. Central)"
         : "Tratados entregados en el mes (Congregaciones vs. Central)";
     }
-    if (subtituloEl) subtituloEl.textContent = subtituloTxt;
+    if (subtituloEl && congData.subtituloTxt) {
+      subtituloEl.textContent = congData.subtituloTxt;
+    }
 
     body.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 flex-1 min-h-[24rem]"><canvas id="popup-canvas-single"></canvas></div>`;
     backdrop.classList.add("is-open");
@@ -4560,12 +4565,12 @@ function abrirPopupGrafico(tipo) {
       "popup-canvas-single",
       null,
       "Central (del día)",
-      lblCong,
-      esEv ? evCong : trCong,
-      esEv ? evCentralDia : trCentralDia,
+      congData.labels,
+      esEv ? congData.evCong : congData.trCong,
+      esEv ? congData.evCentralDia : congData.trCentralDia,
       esEv ? "#2563eb" : "#ea580c",
       esEv ? "rgba(37, 99, 235, 0.14)" : "rgba(234, 88, 12, 0.14)",
-      true
+      false
     );
     popupChartsInstances.push(ch);
   }
