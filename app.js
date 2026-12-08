@@ -4803,15 +4803,16 @@ function cambiarSubpestanaAsistencia(tab) {
 
   if (btnTratados) {
     btnTratados.className = esTratados
-      ? "w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
-      : "w-full py-2.5 px-4 rounded-xl text-sm font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
+      ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
+      : "px-3.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
   }
 
   if (btnLista) {
     btnLista.className = !esTratados
-      ? "w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
-      : "w-full py-2.5 px-4 rounded-xl text-sm font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
+      ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
+      : "px-3.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
   }
+sincronizarControlesAsistencia();
 }
 
 function sincronizarFiltroObraDesdeTratados(nuevaObra) {
