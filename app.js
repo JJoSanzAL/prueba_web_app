@@ -4775,8 +4775,9 @@ if (typeof togglePresentacion === "function") {
 }
 
 /* =========================================================
-   13. BUSCADOR DE HERMANOS (PC Y CELULAR) + CONTROLES MÓVILES
+   SUBPESTAÑAS TRATADOS / ASISTENCIA + CONTROLES FIJOS
    ========================================================= */
+let subpestanaAsistenciaActiva = "asistencia";
 let filtroNombreAsistencia = "";
 
 function normalizarBusquedaTexto(txt) {
@@ -4787,54 +4788,53 @@ function normalizarBusquedaTexto(txt) {
     .trim();
 }
 
-function setFiltroNombreAsistencia(valor, origen) {
-  filtroNombreAsistencia = String(valor || "");
-  const inpPc = document.getElementById("buscar-hermano-pc");
-  const inpMob = document.getElementById("buscar-hermano-movil");
-  if (inpPc && origen !== "pc" && inpPc.value !== filtroNombreAsistencia) {
-    inpPc.value = filtroNombreAsistencia;
+function cambiarSubpestanaAsistencia(tab) {
+  subpestanaAsistenciaActiva = tab === "tratados" ? "tratados" : "asistencia";
+
+  const panelTratados = document.getElementById("subview-asis-tratados");
+  const panelLista = document.getElementById("subview-asis-lista");
+  const btnTratados = document.getElementById("subtab-asis-tratados");
+  const btnLista = document.getElementById("subtab-asis-lista");
+
+  const esTratados = subpestanaAsistenciaActiva === "tratados";
+
+  if (panelTratados) panelTratados.classList.toggle("hidden", !esTratados);
+  if (panelLista) panelLista.classList.toggle("hidden", esTratados);
+
+  if (btnTratados) {
+    btnTratados.className = esTratados
+      ? "w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
+      : "w-full py-2.5 px-4 rounded-xl text-sm font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
   }
-  if (inpMob && origen !== "movil" && inpMob.value !== filtroNombreAsistencia) {
-    inpMob.value = filtroNombreAsistencia;
+
+  if (btnLista) {
+    btnLista.className = !esTratados
+      ? "w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
+      : "w-full py-2.5 px-4 rounded-xl text-sm font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
+  }
+}
+
+function sincronizarFiltroObraDesdeTratados(nuevaObra) {
+  const obraAsis = document.getElementById("asis-filtro-obra");
+  if (obraAsis && obraAsis.value !== nuevaObra) {
+    obraAsis.value = nuevaObra;
   }
   if (typeof renderListaAsistencia === "function") {
     renderListaAsistencia();
   }
 }
 
-function sincronizarControlesMovilesAsistencia() {
-  const obraSel = document.getElementById("reg-obra");
-  const obraMobSel = document.getElementById("movil-reg-obra");
-  if (obraSel && obraMobSel && obraMobSel.value !== obraSel.value) {
-    obraMobSel.value = obraSel.value;
+function cambiarObraDesdeAsistencia(nuevaObra) {
+  const obraTratados = document.getElementById("reg-obra");
+  if (obraTratados && obraTratados.value !== nuevaObra) {
+    obraTratados.value = nuevaObra;
   }
-
-  const fechaInp = document.getElementById("reg-fecha");
-  const fechaMobDisplay = document.getElementById("movil-fecha-display");
-  if (fechaInp && fechaMobDisplay) {
-    const fIso = claveFecha(fechaInp.value);
-    fechaMobDisplay.textContent = fIso ? fechaSlashDMA(fIso) : "—";
-  }
-
-  const btnTop = document.getElementById("btn-guardar-asis");
-  const btnMobSave = document.getElementById("movil-btn-guardar-asis");
-  if (btnTop && btnMobSave) {
-    btnMobSave.disabled = Boolean(btnTop.disabled);
-    btnMobSave.classList.toggle("opacity-50", Boolean(btnTop.disabled));
-    btnMobSave.classList.toggle("cursor-not-allowed", Boolean(btnTop.disabled));
+  if (typeof renderListaAsistencia === "function") {
+    renderListaAsistencia();
   }
 }
 
-function cambiarObraDesdeMovil(nuevaObra) {
-  const obraSel = document.getElementById("reg-obra");
-  if (obraSel) {
-    obraSel.value = nuevaObra;
-    if (typeof renderListaAsistencia === "function") renderListaAsistencia();
-  }
-  sincronizarControlesMovilesAsistencia();
-}
-
-function abrirSelectorFechaDesdeMovil() {
+function abrirSelectorFechaDesdeAsistencia() {
   if (typeof pickerViernes !== "undefined" && pickerViernes && typeof pickerViernes.open === "function") {
     pickerViernes.open();
     return;
@@ -4843,23 +4843,53 @@ function abrirSelectorFechaDesdeMovil() {
   if (fechaInp) fechaInp.focus();
 }
 
+function setFiltroNombreAsistencia(valor) {
+  filtroNombreAsistencia = String(valor || "");
+  if (typeof renderListaAsistencia === "function") {
+    renderListaAsistencia();
+  }
+}
+
+function sincronizarControlesAsistencia() {
+  const obraTratados = document.getElementById("reg-obra");
+  const obraAsis = document.getElementById("asis-filtro-obra");
+  if (obraTratados && obraAsis && obraAsis.value !== obraTratados.value) {
+    obraAsis.value = obraTratados.value;
+  }
+
+  const fechaInp = document.getElementById("reg-fecha");
+  const fechaDisplay = document.getElementById("asis-fecha-display");
+  if (fechaInp && fechaDisplay) {
+    const fIso = typeof claveFecha === "function" ? claveFecha(fechaInp.value) : fechaInp.value;
+    fechaDisplay.textContent = (fIso && typeof fechaSlashDMA === "function") ? fechaSlashDMA(fIso) : (fechaInp.value || "—");
+  }
+
+  const btnTop = document.getElementById("btn-guardar-asis");
+  const btnIcono = document.getElementById("asis-btn-guardar-icono");
+  if (btnTop && btnIcono) {
+    btnIcono.disabled = Boolean(btnTop.disabled);
+    btnIcono.classList.toggle("opacity-50", Boolean(btnTop.disabled));
+    btnIcono.classList.toggle("cursor-not-allowed", Boolean(btnTop.disabled));
+  }
+}
+
 if (typeof renderListaAsistencia === "function") {
   const _renderListaAsisBase = renderListaAsistencia;
   renderListaAsistencia = function() {
     _renderListaAsisBase();
     const q = normalizarBusquedaTexto(filtroNombreAsistencia);
     const container = document.getElementById("lista-asistencia-body");
-    if (container && q) {
+    if (container) {
       Array.from(container.children).forEach(card => {
-        const txt = normalizarBusquedaTexto(card.textContent);
-        card.style.display = txt.includes(q) ? "" : "none";
-      });
-    } else if (container) {
-      Array.from(container.children).forEach(card => {
-        card.style.display = "";
+        if (!q) {
+          card.style.display = "";
+        } else {
+          const txt = normalizarBusquedaTexto(card.textContent);
+          card.style.display = txt.includes(q) ? "" : "none";
+        }
       });
     }
-    sincronizarControlesMovilesAsistencia();
+    sincronizarControlesAsistencia();
   };
 }
 
@@ -4867,6 +4897,6 @@ if (typeof cargarFormularioFecha === "function") {
   const _cargarFormFechaBase = cargarFormularioFecha;
   cargarFormularioFecha = function() {
     _cargarFormFechaBase();
-    sincronizarControlesMovilesAsistencia();
+    sincronizarControlesAsistencia();
   };
 }
