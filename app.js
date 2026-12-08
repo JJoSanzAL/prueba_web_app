@@ -4732,15 +4732,6 @@ function sincronizarBarraMovil() {
 
   if (mBadgeClases) mBadgeClases.textContent = countClases;
   if (mBadgeMultas) mBadgeMultas.textContent = countMultas;
-
-  const btnGuardarTop = document.getElementById("btn-guardar-asis");
-  const btnGuardarMob = document.getElementById("mobile-btn-guardar-asis");
-  if (btnGuardarTop && btnGuardarMob) {
-    const deshabilitado = Boolean(btnGuardarTop.disabled);
-    btnGuardarMob.disabled = deshabilitado;
-    btnGuardarMob.classList.toggle("opacity-50", deshabilitado);
-    btnGuardarMob.classList.toggle("cursor-not-allowed", deshabilitado);
-  }
 }
 
 if (typeof procesarDatosRecibidos === "function") {
@@ -4780,5 +4771,102 @@ if (typeof togglePresentacion === "function") {
   togglePresentacion = function() {
     _togglePresentacionOriginal();
     sincronizarBarraMovil();
+  };
+}
+
+/* =========================================================
+   13. BUSCADOR DE HERMANOS (PC Y CELULAR) + CONTROLES MÓVILES
+   ========================================================= */
+let filtroNombreAsistencia = "";
+
+function normalizarBusquedaTexto(txt) {
+  return String(txt || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+function setFiltroNombreAsistencia(valor, origen) {
+  filtroNombreAsistencia = String(valor || "");
+  const inpPc = document.getElementById("buscar-hermano-pc");
+  const inpMob = document.getElementById("buscar-hermano-movil");
+  if (inpPc && origen !== "pc" && inpPc.value !== filtroNombreAsistencia) {
+    inpPc.value = filtroNombreAsistencia;
+  }
+  if (inpMob && origen !== "movil" && inpMob.value !== filtroNombreAsistencia) {
+    inpMob.value = filtroNombreAsistencia;
+  }
+  if (typeof renderListaAsistencia === "function") {
+    renderListaAsistencia();
+  }
+}
+
+function sincronizarControlesMovilesAsistencia() {
+  const obraSel = document.getElementById("reg-obra");
+  const obraMobSel = document.getElementById("movil-reg-obra");
+  if (obraSel && obraMobSel && obraMobSel.value !== obraSel.value) {
+    obraMobSel.value = obraSel.value;
+  }
+
+  const fechaInp = document.getElementById("reg-fecha");
+  const fechaMobDisplay = document.getElementById("movil-fecha-display");
+  if (fechaInp && fechaMobDisplay) {
+    const fIso = claveFecha(fechaInp.value);
+    fechaMobDisplay.textContent = fIso ? fechaSlashDMA(fIso) : "—";
+  }
+
+  const btnTop = document.getElementById("btn-guardar-asis");
+  const btnMobSave = document.getElementById("movil-btn-guardar-asis");
+  if (btnTop && btnMobSave) {
+    btnMobSave.disabled = Boolean(btnTop.disabled);
+    btnMobSave.classList.toggle("opacity-50", Boolean(btnTop.disabled));
+    btnMobSave.classList.toggle("cursor-not-allowed", Boolean(btnTop.disabled));
+  }
+}
+
+function cambiarObraDesdeMovil(nuevaObra) {
+  const obraSel = document.getElementById("reg-obra");
+  if (obraSel) {
+    obraSel.value = nuevaObra;
+    if (typeof renderListaAsistencia === "function") renderListaAsistencia();
+  }
+  sincronizarControlesMovilesAsistencia();
+}
+
+function abrirSelectorFechaDesdeMovil() {
+  if (typeof pickerViernes !== "undefined" && pickerViernes && typeof pickerViernes.open === "function") {
+    pickerViernes.open();
+    return;
+  }
+  const fechaInp = document.getElementById("reg-fecha");
+  if (fechaInp) fechaInp.focus();
+}
+
+if (typeof renderListaAsistencia === "function") {
+  const _renderListaAsisBase = renderListaAsistencia;
+  renderListaAsistencia = function() {
+    _renderListaAsisBase();
+    const q = normalizarBusquedaTexto(filtroNombreAsistencia);
+    const container = document.getElementById("lista-asistencia-body");
+    if (container && q) {
+      Array.from(container.children).forEach(card => {
+        const txt = normalizarBusquedaTexto(card.textContent);
+        card.style.display = txt.includes(q) ? "" : "none";
+      });
+    } else if (container) {
+      Array.from(container.children).forEach(card => {
+        card.style.display = "";
+      });
+    }
+    sincronizarControlesMovilesAsistencia();
+  };
+}
+
+if (typeof cargarFormularioFecha === "function") {
+  const _cargarFormFechaBase = cargarFormularioFecha;
+  cargarFormularioFecha = function() {
+    _cargarFormFechaBase();
+    sincronizarControlesMovilesAsistencia();
   };
 }
