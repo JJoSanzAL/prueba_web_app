@@ -475,13 +475,13 @@
   </div>
 </section>
 
-   <section id="view-cuotas" class="hidden space-y-4">
-      <div class="bg-white p-3.5 sm:p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
-        <!-- Fila de controles: Obra + Año + Buscador + Guardar -->
-        <div class="flex flex-col md:flex-row md:items-end gap-2.5 md:gap-3">
+   <section id="view-cuotas" class="hidden space-y-3">
+      <!-- Bloque superior fijo: filtros + buscador + guardar + montos -->
+      <div class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm p-2.5 sm:p-4 rounded-xl shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex flex-col md:flex-row md:items-end gap-2 md:gap-3">
           <div class="grid grid-cols-2 md:flex md:items-end gap-2 sm:gap-3 md:shrink-0">
             <div class="md:w-44">
-              <label for="cuotas-filtro-obra" class="block text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase mb-1">Filtrar Obra</label>
+              <label for="cuotas-filtro-obra" class="block text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase mb-0.5">Filtrar Obra</label>
               <select id="cuotas-filtro-obra" onchange="renderCuotas()" class="w-full border border-slate-300 rounded-lg px-2 sm:px-2.5 py-1.5 text-xs font-semibold bg-white">
                 <option value="TODAS">Todas las Obras</option>
                 <option value="Los Olivos">Los Olivos</option>
@@ -491,8 +491,8 @@
                 <option value="Belaunde">Belaunde</option>
               </select>
             </div>
-            <div class="md:w-32">
-              <label for="cuotas-filtro-anio" class="block text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase mb-1">Año</label>
+            <div class="md:w-28">
+              <label for="cuotas-filtro-anio" class="block text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase mb-0.5">Año</label>
               <select id="cuotas-filtro-anio" onchange="renderCuotas()" class="w-full border border-slate-300 rounded-lg px-2 sm:px-2.5 py-1.5 text-xs font-semibold bg-white">
                 <option value="2026">2026</option>
               </select>
@@ -523,23 +523,27 @@
           </div>
         </div>
 
-        <!-- Tarjetas de Total Recaudado y Deuda del Año seleccionado -->
-        <div class="grid grid-cols-2 gap-2.5 sm:gap-3 pt-1 border-t border-slate-100">
-          <div class="bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg flex flex-col justify-between">
-            <span id="label-recaudado-anio" class="text-[10px] sm:text-[11px] font-bold text-emerald-800 uppercase leading-tight">Total Recaudado 2026</span>
-            <span id="total-recaudado-global" class="text-base sm:text-xl font-extrabold text-emerald-700 mt-0.5">S/ 0.00</span>
+        <!-- Recaudado y Deuda: título en un renglón, monto debajo -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex flex-col">
+            <span id="label-recaudado-anio" class="text-[11px] sm:text-xs font-bold text-emerald-800 whitespace-nowrap">Recaudado 2026</span>
+            <span id="total-recaudado-global" class="text-sm sm:text-lg font-extrabold text-emerald-700 mt-0.5">S/ 0.00</span>
           </div>
-          <div class="bg-red-50 border border-red-200 px-3 py-2 rounded-lg flex flex-col justify-between">
-            <span id="label-deuda-anio" class="text-[10px] sm:text-[11px] font-bold text-red-800 uppercase leading-tight">Total Deuda 2026</span>
-            <span id="total-deuda-anio" class="text-base sm:text-xl font-extrabold text-red-700 mt-0.5">S/ 0.00</span>
+          <div class="bg-red-50 border border-red-200 px-3 py-1.5 rounded-lg flex flex-col">
+            <span id="label-deuda-anio" class="text-[11px] sm:text-xs font-bold text-red-800 whitespace-nowrap">Deuda 2026</span>
+            <span id="total-deuda-anio" class="text-sm sm:text-lg font-extrabold text-red-700 mt-0.5">S/ 0.00</span>
           </div>
         </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
-        <table class="w-full text-xs text-left">
+      <!-- Vista CELULAR: tarjetas compactas (sin scroll horizontal) -->
+      <div id="cuotas-mobile-list" class="md:hidden space-y-2"></div>
+
+      <!-- Vista PC: tabla limpia sin columna Obra -->
+      <div class="hidden md:block bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
           <thead class="bg-slate-800 text-white uppercase">
-            <tr id="cuotas-thead"></tr>
+            <tr id="cuotas-thead-row"></tr>
           </thead>
           <tbody id="cuotas-tbody" class="divide-y divide-slate-200"></tbody>
         </table>
