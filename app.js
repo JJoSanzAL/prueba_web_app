@@ -3410,31 +3410,147 @@ async function guardarSoloEvangelismo() {
 }
 
 /* =========================================================
-   8. CONTROL DE CUOTAS
+   8. CONTROL DE CUOTAS (BASADO EN PESTAÑA 'Cuota')
    ========================================================= */
 const MONTO_CUOTA_MENSUAL = 2;
 const ANIO_INICIO_CUOTAS = 2026;
-let cambiosCuotasPendientes = {}; // clave: `${idHermano}__${periodo}` -> { idHermano, periodo, pagado, valorOriginal }
+let cambiosCuotasPendientes = {}; // `${idHermano}__${periodo}` -> { idHermano, periodo, pagado, valorOriginal, fechaPago }
 
-function obtenerAniosDisponiblesCuotas() {
-  const aniosSet = new Set([String(ANIO_INICIO_CUOTAS)]);
-  (PERIODOS_CUOTAS || []).forEach(p => {
-    const y = String(p || "").slice(0, 4);
-    if (/^\d{4}$/.test(y) && Number(y) >= ANIO_INICIO_CUOTAS) aniosSet.add(y);
-  });
-  (DB.cuotas || []).forEach(row => {
-    Object.keys(row || {}).forEach(k => {
-      const m = String(k || "").match(/^(\d{4})-(\d{2})$/);
-      if (m && Number(m[1]) >= ANIO_INICIO_CUOTAS) aniosSet.add(m[1]);
-    });
-  });
-  return Array.from(aniosSet).sort();
+function ultimoDiaDelMes(anioNum, mes1a12) {
+  return new Date(anioNum, mes1a12, 0).getDate();
 }
 
-function poblarSelectorAnioCuotas() {
+function periodoAFechaInicio(periodoStr) {
+  return `${periodoStr}-01`;
+}
+
+function periodoAFechaFin(periodoStr) {
+  const [y, m] = String(periodoStr).split("-").map(Number);
+  const lastDay = ultimoDiaDelMes(y, m);
+  return `${periodoStr}-${String(lastDay).padStart(2, "0")}`;
+}
+
+function mesCubiertoInactividadCompleta(idHermano, periodoStr, historialInact) {
+  const inicioMes = periodoAFechaInicio(periodoStr);
+  const finMes = periodoAFechaFin(periodoStr);
+
+  return (historialInact || []).some(h => {
+    const idH = String(h.ID_Hermano || "").trim();
+    if (idH !== idHermano) return false;
+    const fIni = String(h.Fecha_Inicio || "").trim();
+    const fFin = String(h.Fecha_Fin || "").trim();
+    if (!fIni) return false;
+
+    // Debe haber iniciado en o antes del primer día del mes
+    if (fIni > inicioMes) return false;
+
+    // Si tiene Fecha_Fin, debe cubrir hasta o después del último día del mes
+    if (fFin) {
+      return fFin >= finMes;
+    }
+
+    // Si no tiene Fecha_Fin (inactividad abierta), solo cuenta mes completo si inició el día 1 o antes
+    return fIni <= inicioMes;
+  });
+}
+
+function obtenerPeriodosExigiblesHermanoEnAnio(hermanoMat, anioNum, historialInact, fechaHoy = new Date()) {
+  if (!Number.isFinite(anioNum) || anioNum < ANIO_INICIO_CUOTAS) return [];
+  const anioHoy = fechaHoy.getFullYear();
+  const mesHoy = fechaHoy.getMonth() + 1;
+
+  let maxMes = 0;
+  if (anioNum < anioHoy) maxMes = 12;
+  else if (anioNum === anioHoy) maxMes = mesHoy;
+  else return [];
+
+  const fMat = String(hermanoMat?.Fecha_Matricula || "").trim();
+  const periodoMat = /^\d{4}-\d{2}-\d{2}$/.test(fMat) ? fMat.substring(0, 7) : "";
+  const idH = String(hermanoMat?.ID || hermanoMat?.ID_Hermano || "").trim();
+
+  const exigibles = [];
+  for (let m = 1; m <= maxMes; m++) {
+    const mm = String(m).padStart(2, "0");
+    const periodo = `${anioNum}-${mm}`;
+
+    // Si tiene fecha de matrícula, meses anteriores a su mes de matrícula no se exigen
+    if (periodoMat && periodo < periodoMat) continue;
+
+    // Solo se exime si estuvo inactivo TODO el mes completo
+    if (mesCubiertoInactividadCompleta(idH, periodo, historialInact)) continue;
+
+    exigibles.push(periodo);
+  }
+  return exigibles;
+}
+
+function construirFilasCuotasDesdeBD() {
+  const matList = Array.isArray(DB.matriculados) ? DB.matriculados : [];
+  const cuotaMovs = Array.isArray(DB.cuota) ? DB.cuota : [];
+
+  // Mapa de pagos vigentes por hermano y periodo desde pestaña 'Cuota'
+  const pagadosMap = new Map(); // `${idH}__${periodo}` -> true
+  const aniosSet = new Set([String(ANIO_INICIO_CUOTAS)]);
+
+  cuotaMovs.forEach(mov => {
+    const idH = String(mov.ID_Hermano || "").trim();
+    const per = String(mov.Periodo || "").trim();
+    const estado = String(mov.Estado_Pago || "Pagado").trim().toLowerCase();
+    const monto = Number(mov.Monto_Soles);
+    if (!idH || !/^\d{4}-\d{2}$/.test(per)) return;
+
+    const y = per.slice(0, 4);
+    if (Number(y) >= ANIO_INICIO_CUOTAS) aniosSet.add(y);
+
+    const key = `${idH}__${per}`;
+    if (estado === "anulado" || monto === 0) {
+      pagadosMap.set(key, false);
+    } else {
+      pagadosMap.set(key, true);
+    }
+  });
+
+  // Solo hermanos válidos existentes en Matriculados (evita filas fantasma o duplicadas)
+  const vistosIds = new Set();
+  const filas = [];
+
+  matList.forEach(m => {
+    const idH = String(m.ID || m.ID_Hermano || "").trim();
+    if (!idH || vistosIds.has(idH)) return;
+    vistosIds.add(idH);
+
+    const filaObj = {
+      ID_Hermano: idH,
+      Nombres_Apellidos: String(m.Nombres_Apellidos || "").trim(),
+      Obra: String(m.Obra || "").trim(),
+      Estado_Actual: String(m.Estado || "Activo").trim(),
+      Fecha_Matricula: String(m.Fecha_Matricula || "").trim()
+    };
+
+    Array.from(aniosSet).forEach(anioStr => {
+      for (let i = 1; i <= 12; i++) {
+        const per = `${anioStr}-${String(i).padStart(2, "0")}`;
+        filaObj[per] = pagadosMap.get(`${idH}__${per}`) ? "P" : "";
+      }
+    });
+
+    filas.push(filaObj);
+  });
+
+  return { filas, aniosDisponibles: Array.from(aniosSet).sort() };
+}
+
+function poblarSelectorAnioCuotas(aniosExtra = []) {
   const sel = document.getElementById("cuotas-filtro-anio");
   if (!sel) return;
-  const anios = obtenerAniosDisponiblesCuotas();
+
+  const setAnios = new Set([String(ANIO_INICIO_CUOTAS), ...aniosExtra]);
+  (PERIODOS_CUOTAS || []).forEach(p => {
+    const y = String(p || "").slice(0, 4);
+    if (/^\d{4}$/.test(y) && Number(y) >= ANIO_INICIO_CUOTAS) setAnios.add(y);
+  });
+
+  const anios = Array.from(setAnios).sort();
   const anioActualStr = String(new Date().getFullYear());
   const prev = sel.value;
 
@@ -3447,16 +3563,6 @@ function poblarSelectorAnioCuotas() {
   } else {
     sel.value = anios[anios.length - 1] || String(ANIO_INICIO_CUOTAS);
   }
-}
-
-function obtenerMesesExigiblesEnAnio(anioNum, fechaHoy = new Date()) {
-  if (!Number.isFinite(anioNum) || anioNum < ANIO_INICIO_CUOTAS) return 0;
-  const anioHoy = fechaHoy.getFullYear();
-  const mesHoy = fechaHoy.getMonth() + 1; // 1..12
-
-  if (anioNum < anioHoy) return 12;
-  if (anioNum === anioHoy) return mesHoy;
-  return 0;
 }
 
 function actualizarBadgePendientesCuotas() {
@@ -3483,7 +3589,8 @@ function actualizarBadgePendientesCuotas() {
 }
 
 function renderCuotas() {
-  poblarSelectorAnioCuotas();
+  const { filas, aniosDisponibles } = construirFilasCuotasDesdeBD();
+  poblarSelectorAnioCuotas(aniosDisponibles);
   actualizarBadgePendientesCuotas();
 
   const selObra = document.getElementById("cuotas-filtro-obra");
@@ -3511,9 +3618,10 @@ function renderCuotas() {
       `<th class="px-2.5 py-2.5 text-right whitespace-nowrap">Debe</th>`;
   }
 
-  const mesesExigibles = obtenerMesesExigiblesEnAnio(anioNum, new Date());
+  const historialInact = Array.isArray(DB.historial_inactividad) ? DB.historial_inactividad : [];
+  const matPorId = new Map((DB.matriculados || []).map(m => [String(m.ID || m.ID_Hermano || "").trim(), m]));
 
-  const filasFiltradas = (DB.cuotas || []).filter(c => {
+  const filasFiltradas = filas.filter(c => {
     const obraNorm = typeof normalizarObraTexto === "function"
       ? (normalizarObraTexto(c.Obra) || String(c.Obra || "").trim())
       : String(c.Obra || "").trim();
@@ -3550,13 +3658,24 @@ function renderCuotas() {
 
     filasFiltradas.forEach(c => {
       const idH = String(c.ID_Hermano || "").trim();
+      const matInfo = matPorId.get(idH) || c;
+      const exigiblesSet = new Set(
+        obtenerPeriodosExigiblesHermanoEnAnio(matInfo, anioNum, historialInact, new Date())
+      );
+
       let countP = 0;
+      let countExigiblePagado = 0;
 
       const tableCells = periodosAnio.map(p => {
-        const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
-        if (isPaid) countP++;
         const keyPend = `${idH}__${p}`;
-        const esPendiente = Boolean(cambiosCuotasPendientes[keyPend]);
+        const pendObj = cambiosCuotasPendientes[keyPend];
+        const isPaid = pendObj ? pendObj.pagado : (String(c[p] || "").trim().toUpperCase() === "P");
+        const esPendiente = Boolean(pendObj);
+
+        if (isPaid) {
+          countP++;
+          if (exigiblesSet.has(p)) countExigiblePagado++;
+        }
 
         const btnCls = isPaid
           ? "bg-emerald-600 text-white"
@@ -3576,9 +3695,10 @@ function renderCuotas() {
 
       const mobileMeses = periodosAnio.map(p => {
         const mesLabel = String(Number(p.slice(5)));
-        const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
         const keyPend = `${idH}__${p}`;
-        const esPendiente = Boolean(cambiosCuotasPendientes[keyPend]);
+        const pendObj = cambiosCuotasPendientes[keyPend];
+        const isPaid = pendObj ? pendObj.pagado : (String(c[p] || "").trim().toUpperCase() === "P");
+        const esPendiente = Boolean(pendObj);
 
         const boxCls = isPaid
           ? "bg-emerald-600 text-white border-emerald-700"
@@ -3595,7 +3715,7 @@ function renderCuotas() {
       }).join("");
 
       const pagadoMonto = countP * MONTO_CUOTA_MENSUAL;
-      const mesesAdeudados = Math.max(0, mesesExigibles - countP);
+      const mesesAdeudados = Math.max(0, exigiblesSet.size - countExigiblePagado);
       const deudaMonto = mesesAdeudados * MONTO_CUOTA_MENSUAL;
 
       totalRecaudadoAnio += pagadoMonto;
@@ -3643,29 +3763,27 @@ function renderCuotas() {
 
 function toggleCuota(idHermano, periodo, pagado) {
   const idClean = String(idHermano || "").trim();
-  const row = (DB.cuotas || []).find(c => String(c.ID_Hermano || "").trim() === idClean);
+  const { filas } = construirFilasCuotasDesdeBD();
+  const row = filas.find(c => String(c.ID_Hermano || "").trim() === idClean);
   if (!row) return;
 
   const key = `${idClean}__${periodo}`;
   const nuevoPagado = Boolean(pagado);
+  const estadoInicialPagado = String(row[periodo] || "").trim().toUpperCase() === "P";
+  const hoyIso = new Date().toISOString().slice(0, 10);
 
-  if (!cambiosCuotasPendientes[key]) {
-    const estadoInicialPagado = String(row[periodo] || "").trim().toUpperCase() === "P";
+  if (nuevoPagado === estadoInicialPagado) {
+    delete cambiosCuotasPendientes[key];
+  } else {
     cambiosCuotasPendientes[key] = {
       idHermano: idClean,
       periodo,
       pagado: nuevoPagado,
-      valorOriginal: estadoInicialPagado
+      valorOriginal: estadoInicialPagado,
+      fechaPago: hoyIso
     };
-  } else {
-    cambiosCuotasPendientes[key].pagado = nuevoPagado;
   }
 
-  if (cambiosCuotasPendientes[key].pagado === cambiosCuotasPendientes[key].valorOriginal) {
-    delete cambiosCuotasPendientes[key];
-  }
-
-  row[periodo] = nuevoPagado ? "P" : "";
   renderCuotas();
 }
 
@@ -3688,7 +3806,8 @@ async function guardarCambiosCuotas() {
       action: "toggleCuota",
       id_hermano: item.idHermano,
       periodo: item.periodo,
-      pagado: item.pagado
+      pagado: item.pagado,
+      fecha_pago: item.fechaPago
     });
     if (resp && resp.status === "error") {
       huboError = true;
@@ -3704,8 +3823,12 @@ async function guardarCambiosCuotas() {
   if (!huboError) {
     cambiosCuotasPendientes = {};
     actualizarBadgePendientesCuotas();
-    renderCuotas();
-    alert("¡Cuotas guardadas en Google Sheets!");
+    if (typeof cargarDatos === "function") {
+      await cargarDatos();
+    } else {
+      renderCuotas();
+    }
+    alert("¡Cuotas guardadas en la pestaña Cuota!");
   }
 }
 
