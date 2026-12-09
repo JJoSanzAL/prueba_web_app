@@ -263,17 +263,3 @@ body.presentation-mode .btn-exit-presentation {
   top: 12px;
   z-index: 25;
 }
-
-@media (min-width: 768px) {
-  #cuotas-thead-row th {
-    position: sticky;
-    top: 0;
-    background-color: #1e293b;
-    z-index: 20;
-  }
-
-  #cuotas-thead-row th:first-child {
-    left: 0;
-    z-index: 30;
-  }
-}
