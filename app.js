@@ -3575,22 +3575,21 @@ function renderCuotas() {
       }).join("");
 
       const mobileMeses = periodosAnio.map(p => {
-        const mesLabel = p.slice(5);
+        const mesLabel = String(Number(p.slice(5)));
         const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
         const keyPend = `${idH}__${p}`;
         const esPendiente = Boolean(cambiosCuotasPendientes[keyPend]);
 
         const boxCls = isPaid
           ? "bg-emerald-600 text-white border-emerald-700"
-          : "bg-slate-50 text-slate-500 border-slate-200";
+          : "bg-slate-50 text-slate-600 border-slate-200";
         const ringPend = esPendiente ? "ring-2 ring-amber-400" : "";
 
         return `
           <button type="button" onclick="toggleCuota('${idH}', '${p}', ${!isPaid})"
             title="${p} (${isPaid ? "Pagado" : "Pendiente"})${esPendiente ? " • Sin guardar" : ""}"
-            class="flex flex-col items-center justify-center py-1 rounded-md border text-[10px] leading-tight transition ${boxCls} ${ringPend}">
-            <span class="opacity-80 font-semibold">${mesLabel}</span>
-            <span class="font-extrabold text-[11px]">${isPaid ? "P" : "·"}</span>
+            class="flex items-center justify-center py-1.5 rounded-md border text-[13px] font-black leading-none transition ${boxCls} ${ringPend}">
+            <span>${mesLabel}</span>
           </button>
         `;
       }).join("");
