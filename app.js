@@ -3456,7 +3456,7 @@ function obtenerMesesExigiblesEnAnio(anioNum, fechaHoy = new Date()) {
 
   if (anioNum < anioHoy) return 12;
   if (anioNum === anioHoy) return mesHoy;
-  return 0; // Años futuros aún no vencen meses
+  return 0;
 }
 
 function actualizarBadgePendientesCuotas() {
@@ -3502,18 +3502,16 @@ function renderCuotas() {
     return `${anioStr}-${mm}`;
   });
 
-  const thead = document.getElementById("cuotas-thead");
-  if (thead) {
-    thead.innerHTML =
-      `<th class="px-3 py-2.5 sticky left-0 bg-slate-800 z-10">Hermano</th>` +
-      `<th class="px-2.5 py-2.5">Obra</th>` +
-      periodosAnio.map(p => `<th class="px-1.5 py-2.5 text-center">${p.slice(5)}</th>`).join("") +
-      `<th class="px-2.5 py-2.5 text-right">Pagado</th>` +
-      `<th class="px-2.5 py-2.5 text-right">Debe</th>`;
+  const theadRow = document.getElementById("cuotas-thead-row");
+  if (theadRow) {
+    theadRow.innerHTML =
+      `<th class="px-3 py-2.5 sticky left-0 bg-slate-800 z-10 whitespace-nowrap">Hermano</th>` +
+      periodosAnio.map(p => `<th class="px-1.5 py-2.5 text-center whitespace-nowrap">${p.slice(5)}</th>`).join("") +
+      `<th class="px-2.5 py-2.5 text-right whitespace-nowrap">Pagado</th>` +
+      `<th class="px-2.5 py-2.5 text-right whitespace-nowrap">Debe</th>`;
   }
 
   const mesesExigibles = obtenerMesesExigiblesEnAnio(anioNum, new Date());
-  const montoExigiblePorHermano = mesesExigibles * MONTO_CUOTA_MENSUAL;
 
   const filasFiltradas = (DB.cuotas || []).filter(c => {
     const obraNorm = typeof normalizarObraTexto === "function"
@@ -3537,16 +3535,24 @@ function renderCuotas() {
   let totalDeudaAnio = 0;
 
   const tbody = document.getElementById("cuotas-tbody");
-  if (!tbody) return;
+  const mobileList = document.getElementById("cuotas-mobile-list");
 
   if (filasFiltradas.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="16" class="px-4 py-6 text-center text-slate-500">No hay registros de cuotas para este filtro.</td></tr>`;
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="15" class="px-4 py-6 text-center text-slate-500">No hay registros de cuotas para este filtro.</td></tr>`;
+    }
+    if (mobileList) {
+      mobileList.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 text-center text-xs text-slate-500">No hay registros de cuotas para este filtro.</div>`;
+    }
   } else {
-    tbody.innerHTML = filasFiltradas.map(c => {
+    const rowsHtml = [];
+    const cardsHtml = [];
+
+    filasFiltradas.forEach(c => {
       const idH = String(c.ID_Hermano || "").trim();
       let countP = 0;
 
-      const cells = periodosAnio.map(p => {
+      const tableCells = periodosAnio.map(p => {
         const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
         if (isPaid) countP++;
         const keyPend = `${idH}__${p}`;
@@ -3568,6 +3574,27 @@ function renderCuotas() {
         `;
       }).join("");
 
+      const mobileMeses = periodosAnio.map(p => {
+        const mesLabel = p.slice(5);
+        const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
+        const keyPend = `${idH}__${p}`;
+        const esPendiente = Boolean(cambiosCuotasPendientes[keyPend]);
+
+        const boxCls = isPaid
+          ? "bg-emerald-600 text-white border-emerald-700"
+          : "bg-slate-50 text-slate-500 border-slate-200";
+        const ringPend = esPendiente ? "ring-2 ring-amber-400" : "";
+
+        return `
+          <button type="button" onclick="toggleCuota('${idH}', '${p}', ${!isPaid})"
+            title="${p} (${isPaid ? "Pagado" : "Pendiente"})${esPendiente ? " • Sin guardar" : ""}"
+            class="flex flex-col items-center justify-center py-1 rounded-md border text-[10px] leading-tight transition ${boxCls} ${ringPend}">
+            <span class="opacity-80 font-semibold">${mesLabel}</span>
+            <span class="font-extrabold text-[11px]">${isPaid ? "P" : "·"}</span>
+          </button>
+        `;
+      }).join("");
+
       const pagadoMonto = countP * MONTO_CUOTA_MENSUAL;
       const mesesAdeudados = Math.max(0, mesesExigibles - countP);
       const deudaMonto = mesesAdeudados * MONTO_CUOTA_MENSUAL;
@@ -3575,16 +3602,33 @@ function renderCuotas() {
       totalRecaudadoAnio += pagadoMonto;
       totalDeudaAnio += deudaMonto;
 
-      return `
+      rowsHtml.push(`
         <tr class="hover:bg-slate-50">
           <td class="px-3 py-2 font-semibold sticky left-0 bg-white z-10 whitespace-nowrap">${c.Nombres_Apellidos}</td>
-          <td class="px-2.5 py-2 text-slate-500 whitespace-nowrap">${c.Obra}</td>
-          ${cells}
+          ${tableCells}
           <td class="px-2.5 py-2 text-right font-bold text-emerald-700 whitespace-nowrap">S/ ${pagadoMonto.toFixed(2)}</td>
           <td class="px-2.5 py-2 text-right font-bold ${deudaMonto > 0 ? "text-red-700" : "text-slate-400"} whitespace-nowrap">S/ ${deudaMonto.toFixed(2)}</td>
         </tr>
-      `;
-    }).join("");
+      `);
+
+      cardsHtml.push(`
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5 shadow-2xs space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-xs text-slate-800 truncate">${c.Nombres_Apellidos}</span>
+            <div class="flex items-center gap-2.5 shrink-0 text-xs font-extrabold">
+              <span class="text-emerald-700" title="Pagado">S/ ${pagadoMonto.toFixed(2)}</span>
+              <span class="${deudaMonto > 0 ? "text-red-700" : "text-slate-400"}" title="Deuda">S/ ${deudaMonto.toFixed(2)}</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-6 gap-1">
+            ${mobileMeses}
+          </div>
+        </div>
+      `);
+    });
+
+    if (tbody) tbody.innerHTML = rowsHtml.join("");
+    if (mobileList) mobileList.innerHTML = cardsHtml.join("");
   }
 
   const lblRec = document.getElementById("label-recaudado-anio");
@@ -3592,8 +3636,8 @@ function renderCuotas() {
   const valRec = document.getElementById("total-recaudado-global");
   const valDeu = document.getElementById("total-deuda-anio");
 
-  if (lblRec) lblRec.textContent = `Total Recaudado ${anioStr}`;
-  if (lblDeu) lblDeu.textContent = `Total Deuda ${anioStr}`;
+  if (lblRec) lblRec.textContent = `Recaudado ${anioStr}`;
+  if (lblDeu) lblDeu.textContent = `Deuda ${anioStr}`;
   if (valRec) valRec.textContent = `S/ ${totalRecaudadoAnio.toFixed(2)}`;
   if (valDeu) valDeu.textContent = `S/ ${totalDeudaAnio.toFixed(2)}`;
 }
@@ -3618,7 +3662,6 @@ function toggleCuota(idHermano, periodo, pagado) {
     cambiosCuotasPendientes[key].pagado = nuevoPagado;
   }
 
-  // Si volvió exactamente a su estado original antes de guardar, quitamos el pendiente
   if (cambiosCuotasPendientes[key].pagado === cambiosCuotasPendientes[key].valorOriginal) {
     delete cambiosCuotasPendientes[key];
   }
