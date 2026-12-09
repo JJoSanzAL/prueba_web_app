@@ -3416,6 +3416,23 @@ async function guardarSoloEvangelismo() {
 const MONTO_CUOTA_MENSUAL = 2;
 const ANIO_INICIO_CUOTAS = 2026;
 let cambiosCuotasPendientes = {}; // `${idHermano}__${periodo}` -> { idHermano, periodo, pagado, valorOriginal, fechaPago }
+let mostrarInactivosSinSaldoCuotas = false;
+
+function normalizarFechaCuotaISO(val) {
+  if (!val) return "";
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, "0");
+    const d = String(val.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  const s = String(val).trim();
+  const mIso = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (mIso) return mIso[1];
+  const mDma = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (mDma) return `${mDma[3]}-${mDma[2]}-${mDma[1]}`;
+  return "";
+}
 
 function ultimoDiaDelMes(anioNum, mes1a12) {
   return new Date(anioNum, mes1a12, 0).getDate();
@@ -3431,28 +3448,138 @@ function periodoAFechaFin(periodoStr) {
   return `${periodoStr}-${String(lastDay).padStart(2, "0")}`;
 }
 
-function mesCubiertoInactividadCompleta(idHermano, periodoStr, historialInact) {
+function rangoCubreMesCompleto(fIniRaw, fFinRaw, inicioMes, finMes) {
+  const fIni = normalizarFechaCuotaISO(fIniRaw);
+  const fFin = normalizarFechaCuotaISO(fFinRaw);
+  if (!fIni) return false;
+  if (fIni > inicioMes) return false;
+  if (fFin) return fFin >= finMes;
+  // Sin fecha de fin (abierta): cubre todo el mes si inició en o antes del inicio del mes
+  return fIni <= inicioMes;
+}
+
+function mesCubiertoInactividadCompleta(idHermano, periodoStr, historialInact, hermanoMat = null) {
+  const idClean = String(idHermano || "").trim().toUpperCase();
   const inicioMes = periodoAFechaInicio(periodoStr);
   const finMes = periodoAFechaFin(periodoStr);
 
-  return (historialInact || []).some(h => {
-    const idH = String(h.ID_Hermano || "").trim();
-    if (idH !== idHermano) return false;
-    const fIni = String(h.Fecha_Inicio || "").trim();
-    const fFin = String(h.Fecha_Fin || "").trim();
-    if (!fIni) return false;
-
-    // Debe haber iniciado en o antes del primer día del mes
-    if (fIni > inicioMes) return false;
-
-    // Si tiene Fecha_Fin, debe cubrir hasta o después del último día del mes
-    if (fFin) {
-      return fFin >= finMes;
-    }
-
-    // Si no tiene Fecha_Fin (inactividad abierta), solo cuenta mes completo si inició el día 1 o antes
-    return fIni <= inicioMes;
+  const tramos = (historialInact || []).filter(h => {
+    const idH = String(h.ID_Hermano || h.id_hermano || "").trim().toUpperCase();
+    return idH && idH === idClean;
   });
+
+  if (tramos.some(h => rangoCubreMesCompleto(
+    h.Fecha_Inicio || h.fecha_inicio || h.desde,
+    h.Fecha_Fin || h.fecha_fin || h.hasta,
+    inicioMes,
+    finMes
+  ))) {
+    return true;
+  }
+
+  // Si el estado actual del hermano es inactivo y no tiene tramos parciales explícitos
+  const estadoActual = String(hermanoMat?.Estado || hermanoMat?.estado || "").trim().toLowerCase();
+  if (estadoActual.includes("inactiv") && tramos.length === 0) {
+    const fMat = normalizarFechaCuotaISO(hermanoMat?.Fecha_Matricula || hermanoMat?.fecha_matricula);
+    if (!fMat || fMat <= finMes) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function mesCubiertoCursoCompleto(idHermano, periodoStr, hermanoMat = null) {
+  const idClean = String(idHermano || "").trim().toUpperCase();
+  const inicioMes = periodoAFechaInicio(periodoStr);
+  const finMes = periodoAFechaFin(periodoStr);
+
+  // 1. Revisar historial de curso si existe en DB
+  const histCurso = Array.isArray(DB.historialCurso)
+    ? DB.historialCurso
+    : (Array.isArray(DB.historial_curso) ? DB.historial_curso : []);
+
+  const tramosCurso = histCurso.filter(c => {
+    const idC = String(c.ID_Hermano || c.id_hermano || "").trim().toUpperCase();
+    return idC && idC === idClean;
+  });
+
+  if (tramosCurso.some(c => rangoCubreMesCompleto(
+    c.Fecha_Inicio || c.fecha_inicio || c.inicio,
+    c.Fecha_Fin || c.fecha_fin || c.fecha_aprobacion || c.fin,
+    inicioMes,
+    finMes
+  ))) {
+    return true;
+  }
+
+  // 2. Revisar estado "En Clases" / en curso del hermano
+  const estadoActual = String(hermanoMat?.Estado || hermanoMat?.estado || "").trim().toLowerCase();
+  const estaEnClases = estadoActual === "en clases" || estadoActual.includes("curso") || estadoActual.includes("clase");
+
+  if (estaEnClases) {
+    const fechaFinCurso = normalizarFechaCuotaISO(
+      hermanoMat?.Fecha_Fin_Curso || hermanoMat?.fecha_fin_curso || hermanoMat?.Fecha_Aprobacion || hermanoMat?.fecha_aprobacion
+    );
+    const fechaIniCurso = normalizarFechaCuotaISO(
+      hermanoMat?.Fecha_Inicio_Curso || hermanoMat?.fecha_inicio_curso
+    );
+
+    // Si tiene fecha de aprobación/fin anterior al último día del mes, no cubre todo el mes
+    if (fechaFinCurso && fechaFinCurso < finMes) {
+      return false;
+    }
+    if (!fechaIniCurso || fechaIniCurso <= inicioMes) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Evalúa si un mes calendario YYYY-MM es cobrable/exigible para el hermano.
+ * Regla de oro: requiere al menos 1 día activo en el mes calendario,
+ * sin estar todo el mes inactivo ni todo el mes en curso.
+ */
+function evaluarMesCuota(hermanoMat, periodoStr, historialInact = [], fechaHoy = new Date()) {
+  if (!/^\d{4}-\d{2}$/.test(String(periodoStr || ""))) {
+    return { cobrable: false, motivo: "Periodo inválido" };
+  }
+
+  const [anioNum, mesNum] = periodoStr.split("-").map(Number);
+  if (!Number.isFinite(anioNum) || anioNum < ANIO_INICIO_CUOTAS) {
+    return { cobrable: false, motivo: "Anterior al inicio de cuotas" };
+  }
+
+  const anioHoy = fechaHoy.getFullYear();
+  const mesHoy = fechaHoy.getMonth() + 1;
+  if (anioNum > anioHoy || (anioNum === anioHoy && mesNum > mesHoy)) {
+    return { cobrable: false, motivo: "Mes futuro" };
+  }
+
+  const inicioMes = periodoAFechaInicio(periodoStr);
+  const finMes = periodoAFechaFin(periodoStr);
+
+  // 1. Fecha de matrícula: si se matricula ej. 2026-07-31, finMes >= fechaMat -> sí cuenta
+  const fMat = normalizarFechaCuotaISO(hermanoMat?.Fecha_Matricula || hermanoMat?.fecha_matricula);
+  if (fMat && finMes < fMat) {
+    return { cobrable: false, motivo: "Anterior a fecha de matrícula" };
+  }
+
+  const idH = String(hermanoMat?.ID || hermanoMat?.ID_Hermano || "").trim();
+
+  // 2. Mes completo de inactividad
+  if (mesCubiertoInactividadCompleta(idH, periodoStr, historialInact, hermanoMat)) {
+    return { cobrable: false, motivo: "Todo el mes en inactividad" };
+  }
+
+  // 3. Mes completo en curso ("En Clases")
+  if (mesCubiertoCursoCompleto(idH, periodoStr, hermanoMat)) {
+    return { cobrable: false, motivo: "Todo el mes en curso" };
+  }
+
+  return { cobrable: true, motivo: "Mes activo cobrable" };
 }
 
 function obtenerPeriodosExigiblesHermanoEnAnio(hermanoMat, anioNum, historialInact, fechaHoy = new Date()) {
@@ -3465,22 +3592,12 @@ function obtenerPeriodosExigiblesHermanoEnAnio(hermanoMat, anioNum, historialIna
   else if (anioNum === anioHoy) maxMes = mesHoy;
   else return [];
 
-  const fMat = String(hermanoMat?.Fecha_Matricula || "").trim();
-  const periodoMat = /^\d{4}-\d{2}-\d{2}$/.test(fMat) ? fMat.substring(0, 7) : "";
-  const idH = String(hermanoMat?.ID || hermanoMat?.ID_Hermano || "").trim();
-
   const exigibles = [];
   for (let m = 1; m <= maxMes; m++) {
-    const mm = String(m).padStart(2, "0");
-    const periodo = `${anioNum}-${mm}`;
-
-    // Si tiene fecha de matrícula, meses anteriores a su mes de matrícula no se exigen
-    if (periodoMat && periodo < periodoMat) continue;
-
-    // Solo se exime si estuvo inactivo TODO el mes completo
-    if (mesCubiertoInactividadCompleta(idH, periodo, historialInact)) continue;
-
-    exigibles.push(periodo);
+    const periodo = `${anioNum}-${String(m).padStart(2, "0")}`;
+    if (evaluarMesCuota(hermanoMat, periodo, historialInact, fechaHoy).cobrable) {
+      exigibles.push(periodo);
+    }
   }
   return exigibles;
 }
@@ -3495,9 +3612,11 @@ function construirFilasCuotasDesdeBD() {
   cuotaMovs.forEach(mov => {
     const idH = String(mov.ID_Hermano || mov.id_hermano || "").trim().toUpperCase();
     const perRaw = String(mov.Periodo || mov.periodo || "").trim();
-    const per = perRaw.slice(0, 7);
-    const estado = String(mov.Estado_Pago || mov.estado_pago || "Pagado").trim().toLowerCase();
-    const monto = Number(mov.Monto_Soles ?? mov.monto_soles ?? 2);
+    const per = normalizarFechaCuotaISO(perRaw).slice(0, 7) || perRaw.slice(0, 7);
+    const estado = String(mov.Estado_Pago || mov.estado_pago || mov.Estado || mov.estado || "Pagado")
+      .trim()
+      .toLowerCase();
+    const monto = Number(mov.Monto_Soles ?? mov.monto_soles ?? MONTO_CUOTA_MENSUAL);
 
     if (!idH || !/^\d{4}-\d{2}$/.test(per)) return;
 
@@ -3505,7 +3624,8 @@ function construirFilasCuotasDesdeBD() {
     if (Number(y) >= ANIO_INICIO_CUOTAS) aniosSet.add(y);
 
     const key = `${idH}__${per}`;
-    const estaPagado = (estado !== "anulado" && estado !== "pendiente" && monto > 0);
+    const esAnulado = estado === "anulado" || estado === "a" || estado === "pendiente" || monto <= 0;
+    const estaPagado = !esAnulado && (estado === "pagado" || estado === "p" || monto > 0);
     pagadosMap.set(key, estaPagado);
   });
 
@@ -3586,6 +3706,13 @@ function actualizarBadgePendientesCuotas() {
   }
 }
 
+function toggleFiltroInactivosSinSaldoCuotas(forzarValor = null) {
+  mostrarInactivosSinSaldoCuotas = typeof forzarValor === "boolean"
+    ? forzarValor
+    : !mostrarInactivosSinSaldoCuotas;
+  renderCuotas();
+}
+
 function renderCuotas() {
   const { filas, aniosDisponibles } = construirFilasCuotasDesdeBD();
   poblarSelectorAnioCuotas(aniosDisponibles);
@@ -3594,6 +3721,11 @@ function renderCuotas() {
   const selObra = document.getElementById("cuotas-filtro-obra");
   const selAnio = document.getElementById("cuotas-filtro-anio");
   const inpBuscar = document.getElementById("cuotas-buscar-hermano");
+  const chkInactCero = document.getElementById("cuotas-mostrar-inactivos-cero");
+
+  if (chkInactCero) {
+    mostrarInactivosSinSaldoCuotas = Boolean(chkInactCero.checked);
+  }
 
   const obraFiltro = selObra ? selObra.value : "TODAS";
   const anioStr = selAnio ? selAnio.value : String(ANIO_INICIO_CUOTAS);
@@ -3617,9 +3749,81 @@ function renderCuotas() {
   }
 
   const historialInact = Array.isArray(DB.historialInactividad) ? DB.historialInactividad : [];
-  const matPorId = new Map((DB.matriculados || []).map(m => [String(m.ID || m.ID_Hermano || "").trim(), m]));
+  const matPorId = new Map((DB.matriculados || []).map(m => [
+    String(m.ID || m.ID_Hermano || "").trim().toUpperCase(),
+    m
+  ]));
 
-  const filasFiltradas = filas.filter(c => {
+  const hoy = new Date();
+
+  const filasPreparadas = filas.map(c => {
+    const idH = String(c.ID_Hermano || "").trim().toUpperCase();
+    const matInfo = matPorId.get(idH) || {
+      ID: idH,
+      Nombres_Apellidos: c.Nombres_Apellidos,
+      Obra: c.Obra,
+      Estado: c.Estado_Actual,
+      Fecha_Matricula: c.Fecha_Matricula
+    };
+
+    const estadoActualLower = String(matInfo.Estado || c.Estado_Actual || "").trim().toLowerCase();
+    const esInactivoActual = estadoActualLower.includes("inactiv");
+
+    const exigiblesSet = new Set(
+      obtenerPeriodosExigiblesHermanoEnAnio(matInfo, anioNum, historialInact, hoy)
+    );
+
+    let countP = 0;
+    let countExigiblePagado = 0;
+
+    const detalleMeses = periodosAnio.map(p => {
+      const evalMes = evaluarMesCuota(matInfo, p, historialInact, hoy);
+      const esCobrable = evalMes.cobrable;
+
+      const keyPend = `${idH}__${p}`;
+      const pendObj = cambiosCuotasPendientes[keyPend];
+      const isPaid = pendObj ? pendObj.pagado : (String(c[p] || "").trim().toUpperCase() === "P");
+      const esPendiente = Boolean(pendObj);
+
+      // Todo pago ya realizado (P) se conserva y suma en Recaudado
+      if (isPaid) {
+        countP++;
+        if (exigiblesSet.has(p)) countExigiblePagado++;
+      }
+
+      // Mes no cobrable y no pagado queda bloqueado
+      const bloqueado = !esCobrable && !isPaid;
+
+      return {
+        periodo: p,
+        isPaid,
+        esPendiente,
+        bloqueado,
+        motivo: evalMes.motivo
+      };
+    });
+
+    const pagadoMonto = countP * MONTO_CUOTA_MENSUAL;
+    const mesesAdeudados = Math.max(0, exigiblesSet.size - countExigiblePagado);
+    const deudaMonto = mesesAdeudados * MONTO_CUOTA_MENSUAL;
+    const totalSaldo = pagadoMonto + deudaMonto;
+
+    // Si está inactivo y tiene S/ 0.00 en total, se oculta por defecto y no suma deuda
+    const ocultarPorInactivoCero = esInactivoActual && totalSaldo === 0 && !mostrarInactivosSinSaldoCuotas;
+
+    return {
+      ...c,
+      ID_Hermano: idH,
+      detalleMeses,
+      pagadoMonto,
+      deudaMonto,
+      ocultarPorInactivoCero
+    };
+  });
+
+  const filasFiltradas = filasPreparadas.filter(c => {
+    if (c.ocultarPorInactivoCero) return false;
+
     const obraNorm = typeof normalizarObraTexto === "function"
       ? (normalizarObraTexto(c.Obra) || String(c.Obra || "").trim())
       : String(c.Obra || "").trim();
@@ -3655,69 +3859,69 @@ function renderCuotas() {
     const cardsHtml = [];
 
     filasFiltradas.forEach(c => {
-      const idH = String(c.ID_Hermano || "").trim();
-      const matInfo = matPorId.get(idH) || c;
-      const exigiblesSet = new Set(
-        obtenerPeriodosExigiblesHermanoEnAnio(matInfo, anioNum, historialInact, new Date())
-      );
+      const idH = c.ID_Hermano;
+      const pagadoMonto = c.pagadoMonto;
+      const deudaMonto = c.deudaMonto;
 
-      let countP = 0;
-      let countExigiblePagado = 0;
+      totalRecaudadoAnio += pagadoMonto;
+      totalDeudaAnio += deudaMonto;
 
-      const tableCells = periodosAnio.map(p => {
-        const keyPend = `${idH}__${p}`;
-        const pendObj = cambiosCuotasPendientes[keyPend];
-        const isPaid = pendObj ? pendObj.pagado : (String(c[p] || "").trim().toUpperCase() === "P");
-        const esPendiente = Boolean(pendObj);
+      const tableCells = c.detalleMeses.map(m => {
+        const ringPend = m.esPendiente ? "ring-2 ring-amber-400 ring-offset-1" : "";
 
-        if (isPaid) {
-          countP++;
-          if (exigiblesSet.has(p)) countExigiblePagado++;
+        if (m.bloqueado) {
+          return `
+            <td class="px-1 py-1.5 text-center">
+              <button type="button" disabled
+                title="${m.periodo} • No exigible (${m.motivo})"
+                class="w-7 h-7 rounded font-bold bg-slate-100/70 text-slate-300 border border-dashed border-slate-200 cursor-not-allowed">
+                —
+              </button>
+            </td>
+          `;
         }
 
-        const btnCls = isPaid
+        const btnCls = m.isPaid
           ? "bg-emerald-600 text-white"
           : "bg-slate-100 text-slate-400 hover:bg-slate-200";
-        const ringPend = esPendiente ? "ring-2 ring-amber-400 ring-offset-1" : "";
 
         return `
           <td class="px-1 py-1.5 text-center">
-            <button type="button" onclick="toggleCuota('${idH}', '${p}', ${!isPaid})"
-              title="${p} (${isPaid ? "Pagado" : "Pendiente"})${esPendiente ? " • Cambio sin guardar" : ""}"
+            <button type="button" onclick="toggleCuota('${idH}', '${m.periodo}', ${!m.isPaid})"
+              title="${m.periodo} (${m.isPaid ? "Pagado" : "Pendiente"})${m.esPendiente ? " • Cambio sin guardar" : ""}"
               class="w-7 h-7 rounded font-bold transition ${btnCls} ${ringPend}">
-              ${isPaid ? "P" : "·"}
+              ${m.isPaid ? "P" : "·"}
             </button>
           </td>
         `;
       }).join("");
 
-      const mobileMeses = periodosAnio.map(p => {
-        const mesLabel = String(Number(p.slice(5)));
-        const keyPend = `${idH}__${p}`;
-        const pendObj = cambiosCuotasPendientes[keyPend];
-        const isPaid = pendObj ? pendObj.pagado : (String(c[p] || "").trim().toUpperCase() === "P");
-        const esPendiente = Boolean(pendObj);
+      const mobileMeses = c.detalleMeses.map(m => {
+        const mesLabel = String(Number(m.periodo.slice(5)));
+        const ringPend = m.esPendiente ? "ring-2 ring-amber-400" : "";
 
-        const boxCls = isPaid
+        if (m.bloqueado) {
+          return `
+            <button type="button" disabled
+              title="${m.periodo} • No exigible (${m.motivo})"
+              class="flex items-center justify-center py-1.5 rounded-md border border-dashed border-slate-200 bg-slate-50/60 text-slate-300 text-[13px] font-bold leading-none cursor-not-allowed">
+              <span>${mesLabel}</span>
+            </button>
+          `;
+        }
+
+        const boxCls = m.isPaid
           ? "bg-emerald-600 text-white border-emerald-700"
           : "bg-slate-50 text-slate-600 border-slate-200";
-        const ringPend = esPendiente ? "ring-2 ring-amber-400" : "";
 
         return `
-          <button type="button" onclick="toggleCuota('${idH}', '${p}', ${!isPaid})"
-            title="${p} (${isPaid ? "Pagado" : "Pendiente"})${esPendiente ? " • Sin guardar" : ""}"
+          <button type="button" onclick="toggleCuota('${idH}', '${m.periodo}', ${!m.isPaid})"
+            title="${m.periodo} (${m.isPaid ? "Pagado" : "Pendiente"})${m.esPendiente ? " • Sin guardar" : ""}"
             class="flex items-center justify-center py-1.5 rounded-md border text-[13px] font-black leading-none transition ${boxCls} ${ringPend}">
             <span>${mesLabel}</span>
           </button>
         `;
       }).join("");
-
-      const pagadoMonto = countP * MONTO_CUOTA_MENSUAL;
-      const mesesAdeudados = Math.max(0, exigiblesSet.size - countExigiblePagado);
-      const deudaMonto = mesesAdeudados * MONTO_CUOTA_MENSUAL;
-
-      totalRecaudadoAnio += pagadoMonto;
-      totalDeudaAnio += deudaMonto;
 
       rowsHtml.push(`
         <tr class="hover:bg-slate-50">
@@ -3760,14 +3964,26 @@ function renderCuotas() {
 }
 
 function toggleCuota(idHermano, periodo, pagado) {
-  const idClean = String(idHermano || "").trim();
+  const idClean = String(idHermano || "").trim().toUpperCase();
   const { filas } = construirFilasCuotasDesdeBD();
-  const row = filas.find(c => String(c.ID_Hermano || "").trim() === idClean);
+  const row = filas.find(c => String(c.ID_Hermano || "").trim().toUpperCase() === idClean);
   if (!row) return;
 
-  const key = `${idClean}__${periodo}`;
-  const nuevoPagado = Boolean(pagado);
+  const historialInact = Array.isArray(DB.historialInactividad) ? DB.historialInactividad : [];
+  const matInfo = (DB.matriculados || []).find(
+    m => String(m.ID || m.ID_Hermano || "").trim().toUpperCase() === idClean
+  ) || row;
+
+  const evalMes = evaluarMesCuota(matInfo, periodo, historialInact, new Date());
   const estadoInicialPagado = String(row[periodo] || "").trim().toUpperCase() === "P";
+  const nuevoPagado = Boolean(pagado);
+
+  // Impide marcar como pagado un mes bloqueado no cobrable (sí permite desmarcar si ya estaba pagado)
+  if (!evalMes.cobrable && nuevoPagado && !estadoInicialPagado) {
+    return;
+  }
+
+  const key = `${idClean}__${periodo}`;
   const hoyIso = new Date().toISOString().slice(0, 10);
 
   if (nuevoPagado === estadoInicialPagado) {
@@ -3800,11 +4016,15 @@ async function guardarCambiosCuotas() {
 
   let huboError = false;
   for (const item of pendientesArr) {
+    const esAnulado = !item.pagado;
     const resp = await enviarAccion({
       action: "toggleCuota",
       id_hermano: item.idHermano,
       periodo: item.periodo,
       pagado: item.pagado,
+      estado_pago: item.pagado ? "Pagado" : "Anulado",
+      monto_soles: esAnulado ? 0 : MONTO_CUOTA_MENSUAL,
+      anulado: esAnulado,
       fecha_pago: item.fechaPago
     });
     if (resp && resp.status === "error") {
