@@ -3951,6 +3951,8 @@ function renderCuotas() {
   if (valDeu) valDeu.textContent = `S/ ${totalDeudaAnio.toFixed(2)}`;
 }
 
+let cuotasMarcadasParaQuitar = new Set();
+
 function toggleCuota(idHermano, periodo, pagado, ev = null) {
   const idClean = String(idHermano || "").trim().toUpperCase();
   const { filas } = construirFilasCuotasDesdeBD();
@@ -3973,25 +3975,19 @@ function toggleCuota(idHermano, periodo, pagado, ev = null) {
   const key = `${idClean}__${periodo}`;
   const hoyIso = new Date().toISOString().slice(0, 10);
 
-  // Si ya estaba pagado en BD: 1er clic -> rojo para borrar; 2do clic -> quita rojo
+  // Si el mes ya está pagado en BD: 1er clic lo marca para quitar (rojo); 2do clic lo desmarca
   if (estadoInicialPagado) {
-    if (cambiosCuotasPendientes[key]?.borrar) {
-      delete cambiosCuotasPendientes[key];
+    if (cuotasMarcadasParaQuitar.has(key)) {
+      cuotasMarcadasParaQuitar.delete(key);
     } else {
-      cambiosCuotasPendientes[key] = {
-        idHermano: idClean,
-        periodo,
-        pagado: false,
-        borrar: true,
-        valorOriginal: true,
-        fechaPago: hoyIso
-      };
+      cuotasMarcadasParaQuitar.add(key);
     }
+    if (typeof actualizarBadgePendientesCuotas === "function") actualizarBadgePendientesCuotas();
     renderCuotas();
     return;
   }
 
-  // Si no estaba pagado en BD: marca o desmarca pago normal
+  // Si el mes está pendiente en BD: marca o desmarca pago nuevo
   const evalMes = evaluarMesCuota(matInfo, periodo, historialInact, new Date());
   const nuevoPagado = Boolean(pagado);
   if (!evalMes.cobrable && nuevoPagado) {
@@ -4011,54 +4007,101 @@ function toggleCuota(idHermano, periodo, pagado, ev = null) {
     };
   }
 
+  if (typeof actualizarBadgePendientesCuotas === "function") actualizarBadgePendientesCuotas();
   renderCuotas();
 }
 
+// Botón INDEPENDIENTE: solo guarda pagos nuevos
 async function guardarCambiosCuotas() {
-  const pendientesArr = Object.values(cambiosCuotasPendientes);
-  if (pendientesArr.length === 0) {
-    alert("No hay pagos seleccionados para guardar o quitar.");
+  const entries = Object.entries(cambiosCuotasPendientes).filter(
+    ([, item]) => !item.borrar && Boolean(item.pagado)
+  );
+
+  if (entries.length === 0) {
+    alert("No hay pagos nuevos seleccionados para guardar.");
     return;
   }
 
   const btn = document.getElementById("btn-guardar-cuotas");
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span class="text-xs">⏳</span>`;
-  }
+  if (btn) btn.disabled = true;
 
   let huboError = false;
-  for (const item of pendientesArr) {
-    const esBorrado = Boolean(item.borrar || (item.valorOriginal && !item.pagado));
+  for (const [key, item] of entries) {
     const resp = await enviarAccion({
       action: "toggleCuota",
       id_hermano: item.idHermano,
       periodo: item.periodo,
-      pagado: esBorrado ? false : Boolean(item.pagado),
-      borrar: esBorrado,
+      pagado: true,
+      borrar: false,
       fecha_pago: item.fechaPago
     });
     if (resp && resp.status === "error") {
       huboError = true;
       break;
     }
+    delete cambiosCuotasPendientes[key];
   }
 
-  if (btn) {
-    btn.disabled = false;
-    btn.innerHTML = `<span>💾</span><span id="badge-cuotas-pendientes" class="hidden absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold items-center justify-center border border-white">0</span>`;
-  }
+  if (btn) btn.disabled = false;
+  if (typeof actualizarBadgePendientesCuotas === "function") actualizarBadgePendientesCuotas();
 
   if (!huboError) {
-    cambiosCuotasPendientes = {};
-    modoBorrarCuotasActivo = false;
-    actualizarBadgePendientesCuotas();
     if (typeof cargarDatos === "function") {
       await cargarDatos();
     } else {
       renderCuotas();
     }
-    alert("¡Cuotas actualizadas en la base de datos!");
+    alert("¡Pagos guardados correctamente!");
+  }
+}
+
+// Botón INDEPENDIENTE: elimina de una vez en la BD los meses seleccionados para quitar
+async function quitarPagosSeleccionadosCuotas() {
+  const listaQuitar = Array.from(cuotasMarcadasParaQuitar).map(key => {
+    const idx = key.indexOf("__");
+    return {
+      key,
+      idHermano: key.slice(0, idx),
+      periodo: key.slice(idx + 2)
+    };
+  });
+
+  if (listaQuitar.length === 0) {
+    alert("Selecciona primero uno o más meses pagados (P) para quitarlos.");
+    return;
+  }
+
+  const btnQuitar = document.getElementById("btn-modo-borrar-cuotas");
+  if (btnQuitar) btnQuitar.disabled = true;
+
+  let huboError = false;
+  for (const item of listaQuitar) {
+    const resp = await enviarAccion({
+      action: "toggleCuota",
+      id_hermano: item.idHermano,
+      periodo: item.periodo,
+      pagado: false,
+      borrar: true,
+      fecha_pago: ""
+    });
+    if (resp && resp.status === "error") {
+      huboError = true;
+      break;
+    }
+    cuotasMarcadasParaQuitar.delete(item.key);
+    delete cambiosCuotasPendientes[item.key];
+  }
+
+  if (btnQuitar) btnQuitar.disabled = false;
+  if (typeof actualizarBadgePendientesCuotas === "function") actualizarBadgePendientesCuotas();
+
+  if (!huboError) {
+    if (typeof cargarDatos === "function") {
+      await cargarDatos();
+    } else {
+      renderCuotas();
+    }
+    alert("¡Pago(s) eliminado(s) de la base de datos!");
   }
 }
 
