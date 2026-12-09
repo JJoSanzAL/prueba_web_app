@@ -3736,9 +3736,9 @@ function renderCuotas() {
       const estadoInicialPagado = String(c[p] || "").trim().toUpperCase() === "P";
       const keyPend = `${idH}__${p}`;
       const pendObj = cambiosCuotasPendientes[keyPend];
-      const marcadoParaBorrar = Boolean(pendObj && pendObj.borrar);
+      const marcadoParaBorrar = cuotasMarcadasParaQuitar.has(keyPend);
       const isPaid = marcadoParaBorrar ? true : (pendObj ? Boolean(pendObj.pagado) : estadoInicialPagado);
-      const esPendiente = Boolean(pendObj);
+      const esPendiente = Boolean(pendObj) || marcadoParaBorrar;
 
       if (isPaid && !marcadoParaBorrar) {
         countP++;
