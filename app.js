@@ -3489,34 +3489,31 @@ function construirFilasCuotasDesdeBD() {
   const matList = Array.isArray(DB.matriculados) ? DB.matriculados : [];
   const cuotaMovs = Array.isArray(DB.cuota) ? DB.cuota : [];
 
-  // Mapa de pagos vigentes por hermano y periodo desde pestaña 'Cuota'
-  const pagadosMap = new Map(); // `${idH}__${periodo}` -> true
+  const pagadosMap = new Map();
   const aniosSet = new Set([String(ANIO_INICIO_CUOTAS)]);
 
   cuotaMovs.forEach(mov => {
-    const idH = String(mov.ID_Hermano || "").trim();
-    const per = String(mov.Periodo || "").trim();
-    const estado = String(mov.Estado_Pago || "Pagado").trim().toLowerCase();
-    const monto = Number(mov.Monto_Soles);
+    const idH = String(mov.ID_Hermano || mov.id_hermano || "").trim().toUpperCase();
+    const perRaw = String(mov.Periodo || mov.periodo || "").trim();
+    const per = perRaw.slice(0, 7);
+    const estado = String(mov.Estado_Pago || mov.estado_pago || "Pagado").trim().toLowerCase();
+    const monto = Number(mov.Monto_Soles ?? mov.monto_soles ?? 2);
+
     if (!idH || !/^\d{4}-\d{2}$/.test(per)) return;
 
     const y = per.slice(0, 4);
     if (Number(y) >= ANIO_INICIO_CUOTAS) aniosSet.add(y);
 
     const key = `${idH}__${per}`;
-    if (estado === "anulado" || monto === 0) {
-      pagadosMap.set(key, false);
-    } else {
-      pagadosMap.set(key, true);
-    }
+    const estaPagado = (estado !== "anulado" && estado !== "pendiente" && monto > 0);
+    pagadosMap.set(key, estaPagado);
   });
 
-  // Solo hermanos válidos existentes en Matriculados (evita filas fantasma o duplicadas)
   const vistosIds = new Set();
   const filas = [];
 
   matList.forEach(m => {
-    const idH = String(m.ID || m.ID_Hermano || "").trim();
+    const idH = String(m.ID || m.ID_Hermano || "").trim().toUpperCase();
     if (!idH || vistosIds.has(idH)) return;
     vistosIds.add(idH);
 
