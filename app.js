@@ -97,6 +97,7 @@ function normalizarDB(data) {
     asistencia: Array.isArray(data?.asistencia) ? data.asistencia : [],
     evangelismo: Array.isArray(data?.evangelismo) ? data.evangelismo : [],
     cuotas: Array.isArray(data?.cuotas) ? data.cuotas : [],
+    cuota: Array.isArray(data?.cuota) ? data.cuota : [],
     historialInactividad: rawHist.map(h => ({
       ID_Hermano: String(h.ID_Hermano || h.id_hermano || "").trim(),
       Nombres_Apellidos: String(h.Nombres_Apellidos || h.nombre || "").trim(),
@@ -3618,7 +3619,7 @@ function renderCuotas() {
       `<th class="px-2.5 py-2.5 text-right whitespace-nowrap">Debe</th>`;
   }
 
-  const historialInact = Array.isArray(DB.historial_inactividad) ? DB.historial_inactividad : [];
+  const historialInact = Array.isArray(DB.historialInactividad) ? DB.historialInactividad : [];
   const matPorId = new Map((DB.matriculados || []).map(m => [String(m.ID || m.ID_Hermano || "").trim(), m]));
 
   const filasFiltradas = filas.filter(c => {
