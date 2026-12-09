@@ -3736,19 +3736,16 @@ function renderCuotas() {
       const estadoInicialPagado = String(c[p] || "").trim().toUpperCase() === "P";
       const keyPend = `${idH}__${p}`;
       const pendObj = cambiosCuotasPendientes[keyPend];
-      const isPaid = pendObj ? Boolean(pendObj.pagado) : estadoInicialPagado;
-      const esPendiente = Boolean(pendObj);
       const marcadoParaBorrar = Boolean(pendObj && pendObj.borrar);
+      const isPaid = marcadoParaBorrar ? true : (pendObj ? Boolean(pendObj.pagado) : estadoInicialPagado);
+      const esPendiente = Boolean(pendObj);
 
-      // Todo pago ya realizado (P) se conserva y suma en Recaudado
-      if (isPaid) {
+      if (isPaid && !marcadoParaBorrar) {
         countP++;
         if (exigiblesSet.has(p)) countExigiblePagado++;
       }
 
-      // Si el hermano está inactivo y el mes ya estaba pagado, queda congelado para evitar desmarcarlo por error
       const congeladoInactivoPagado = esInactivoActual && estadoInicialPagado;
-      // Mes no cobrable y no pagado muestra ✕ roja
       const noPaga = !esCobrable && !isPaid;
 
       return {
@@ -3767,7 +3764,6 @@ function renderCuotas() {
     const deudaMonto = mesesAdeudados * MONTO_CUOTA_MENSUAL;
     const totalSaldo = pagadoMonto + deudaMonto;
 
-    // Si está inactivo y tiene S/ 0.00 en total, se oculta por defecto y no suma deuda
     const ocultarPorInactivoCero = esInactivoActual && totalSaldo === 0 && !mostrarInactivosSinSaldoCuotas;
 
     return {
@@ -3843,7 +3839,7 @@ function renderCuotas() {
           return `
             <td class="px-1 py-1.5 text-center">
               <button type="button" disabled
-                title="${m.periodo} • Pagado congelado (hermano inactivo; quitar desde BD si aplica)"
+                title="${m.periodo} • Pagado congelado (hermano inactivo)"
                 class="w-7 h-7 rounded font-bold bg-emerald-600/85 text-white border border-emerald-700 cursor-not-allowed opacity-90">
                 P
               </button>
@@ -3851,24 +3847,22 @@ function renderCuotas() {
           `;
         }
 
-        const ringPend = m.esPendiente
-          ? (m.marcadoParaBorrar ? "ring-2 ring-red-500 ring-offset-1" : "ring-2 ring-amber-400 ring-offset-1")
-          : "";
+        const btnCls = m.marcadoParaBorrar
+          ? "bg-red-600 text-white hover:bg-red-700 ring-2 ring-red-400"
+          : (m.isPaid
+              ? "bg-emerald-600 text-white hover:bg-emerald-700"
+              : "bg-slate-100 text-slate-400 hover:bg-slate-200");
 
-        const btnCls = m.isPaid
-          ? (m.marcadoParaBorrar ? "bg-red-600 text-white" : "bg-emerald-600 text-white hover:bg-emerald-700")
-          : "bg-slate-100 text-slate-400 hover:bg-slate-200";
-
-        const textoCelda = m.marcadoParaBorrar ? "✕" : (m.isPaid ? "P" : "·");
+        const textoCelda = m.marcadoParaBorrar ? "P" : (m.isPaid ? "P" : "·");
         const tipEstado = m.marcadoParaBorrar
-          ? "Marcado para borrar de la BD al guardar"
-          : (m.isPaid ? "Pagado" : "Pendiente");
+          ? "Seleccionado en rojo para quitar pago"
+          : (m.isPaid ? "Pagado (clic para marcar en rojo)" : "Pendiente");
 
         return `
           <td class="px-1 py-1.5 text-center">
             <button type="button" onclick="toggleCuota('${idH}', '${m.periodo}', ${!m.isPaid}, event)"
-              title="${m.periodo} (${tipEstado})${m.esPendiente ? " • Cambio sin guardar" : ""}"
-              class="w-7 h-7 rounded font-bold transition ${btnCls} ${ringPend}">
+              title="${m.periodo} (${tipEstado})"
+              class="w-7 h-7 rounded font-bold transition ${btnCls}">
               ${textoCelda}
             </button>
           </td>
@@ -3898,20 +3892,16 @@ function renderCuotas() {
           `;
         }
 
-        const ringPend = m.esPendiente
-          ? (m.marcadoParaBorrar ? "ring-2 ring-red-500" : "ring-2 ring-amber-400")
-          : "";
-
-        const boxCls = m.isPaid
-          ? (m.marcadoParaBorrar
-              ? "bg-red-600 text-white border-red-700"
-              : "bg-emerald-600 text-white border-emerald-700")
-          : "bg-slate-50 text-slate-600 border-slate-200";
+        const boxCls = m.marcadoParaBorrar
+          ? "bg-red-600 text-white border-red-700 ring-2 ring-red-400"
+          : (m.isPaid
+              ? "bg-emerald-600 text-white border-emerald-700"
+              : "bg-slate-50 text-slate-600 border-slate-200");
 
         return `
           <button type="button" onclick="toggleCuota('${idH}', '${m.periodo}', ${!m.isPaid}, event)"
-            title="${m.periodo} (${m.isPaid ? "Pagado" : "Pendiente"})${m.esPendiente ? " • Sin guardar" : ""}"
-            class="flex items-center justify-center py-1.5 rounded-md border text-[13px] font-black leading-none transition ${boxCls} ${ringPend}">
+            title="${m.periodo} (${m.marcadoParaBorrar ? "Marcado en rojo para borrar" : (m.isPaid ? "Pagado" : "Pendiente")})"
+            class="flex items-center justify-center py-1.5 rounded-md border text-[13px] font-black leading-none transition ${boxCls}">
             <span>${mesLabel}</span>
           </button>
         `;
@@ -3976,32 +3966,47 @@ function toggleCuota(idHermano, periodo, pagado, ev = null) {
   const esInactivoActual = estadoActualLower.includes("inactiv");
   const estadoInicialPagado = String(row[periodo] || "").trim().toUpperCase() === "P";
 
-  // Si está inactivo y el mes ya estaba pagado, queda congelado para evitar desmarcarlo desde la app
   if (esInactivoActual && estadoInicialPagado) {
-    return;
-  }
-
-  const evalMes = evaluarMesCuota(matInfo, periodo, historialInact, new Date());
-  const quiereBorrar = Boolean(modoBorrarCuotasActivo || (ev && ev.shiftKey));
-  const nuevoPagado = quiereBorrar && estadoInicialPagado ? false : Boolean(pagado);
-
-  // Impide marcar como pagado un mes que no paga
-  if (!evalMes.cobrable && nuevoPagado && !estadoInicialPagado) {
     return;
   }
 
   const key = `${idClean}__${periodo}`;
   const hoyIso = new Date().toISOString().slice(0, 10);
 
-  if (nuevoPagado === estadoInicialPagado) {
+  // Si ya estaba pagado en BD: 1er clic -> rojo para borrar; 2do clic -> quita rojo
+  if (estadoInicialPagado) {
+    if (cambiosCuotasPendientes[key]?.borrar) {
+      delete cambiosCuotasPendientes[key];
+    } else {
+      cambiosCuotasPendientes[key] = {
+        idHermano: idClean,
+        periodo,
+        pagado: false,
+        borrar: true,
+        valorOriginal: true,
+        fechaPago: hoyIso
+      };
+    }
+    renderCuotas();
+    return;
+  }
+
+  // Si no estaba pagado en BD: marca o desmarca pago normal
+  const evalMes = evaluarMesCuota(matInfo, periodo, historialInact, new Date());
+  const nuevoPagado = Boolean(pagado);
+  if (!evalMes.cobrable && nuevoPagado) {
+    return;
+  }
+
+  if (!nuevoPagado) {
     delete cambiosCuotasPendientes[key];
   } else {
     cambiosCuotasPendientes[key] = {
       idHermano: idClean,
       periodo,
-      pagado: nuevoPagado,
-      borrar: estadoInicialPagado && !nuevoPagado,
-      valorOriginal: estadoInicialPagado,
+      pagado: true,
+      borrar: false,
+      valorOriginal: false,
       fechaPago: hoyIso
     };
   }
@@ -4012,7 +4017,7 @@ function toggleCuota(idHermano, periodo, pagado, ev = null) {
 async function guardarCambiosCuotas() {
   const pendientesArr = Object.values(cambiosCuotasPendientes);
   if (pendientesArr.length === 0) {
-    alert("No hay cambios pendientes de cuotas para guardar.");
+    alert("No hay pagos seleccionados para guardar o quitar.");
     return;
   }
 
@@ -4029,7 +4034,7 @@ async function guardarCambiosCuotas() {
       action: "toggleCuota",
       id_hermano: item.idHermano,
       periodo: item.periodo,
-      pagado: item.pagado,
+      pagado: esBorrado ? false : Boolean(item.pagado),
       borrar: esBorrado,
       fecha_pago: item.fechaPago
     });
