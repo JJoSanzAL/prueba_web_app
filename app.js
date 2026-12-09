@@ -3416,18 +3416,6 @@ const MONTO_CUOTA_MENSUAL = 2;
 const ANIO_INICIO_CUOTAS = 2026;
 let cambiosCuotasPendientes = {}; // clave: `${idHermano}__${periodo}` -> { idHermano, periodo, pagado, valorOriginal }
 
-function ajustarTopEncabezadoCuotas() {
-  const headerSticky = document.getElementById("cuotas-header-sticky");
-  const wrapper = document.getElementById("cuotas-tabla-wrapper");
-  if (!headerSticky || !wrapper) return;
-  const alto = headerSticky.getBoundingClientRect().height;
-  if (alto > 0) {
-    wrapper.style.setProperty("--cuotas-sticky-top", `${Math.ceil(alto + 6)}px`);
-  }
-}
-
-window.addEventListener("resize", ajustarTopEncabezadoCuotas);
-
 function obtenerAniosDisponiblesCuotas() {
   const aniosSet = new Set([String(ANIO_INICIO_CUOTAS)]);
   (PERIODOS_CUOTAS || []).forEach(p => {
@@ -3468,7 +3456,7 @@ function obtenerMesesExigiblesEnAnio(anioNum, fechaHoy = new Date()) {
 
   if (anioNum < anioHoy) return 12;
   if (anioNum === anioHoy) return mesHoy;
-  return 0;
+  return 0; // Años futuros aún no vencen meses
 }
 
 function actualizarBadgePendientesCuotas() {
@@ -3514,16 +3502,18 @@ function renderCuotas() {
     return `${anioStr}-${mm}`;
   });
 
-  const theadRow = document.getElementById("cuotas-thead-row");
-  if (theadRow) {
-    theadRow.innerHTML =
-      `<th class="px-2.5 py-2 sticky left-0 bg-slate-800 z-30 whitespace-nowrap">Hermano</th>` +
-      periodosAnio.map(p => `<th class="px-1.5 py-2 text-center whitespace-nowrap">${p.slice(5)}</th>`).join("") +
-      `<th class="px-2 py-2 text-right whitespace-nowrap">Pagado</th>` +
-      `<th class="px-2 py-2 text-right whitespace-nowrap">Debe</th>`;
+  const thead = document.getElementById("cuotas-thead");
+  if (thead) {
+    thead.innerHTML =
+      `<th class="px-3 py-2.5 sticky left-0 bg-slate-800 z-10">Hermano</th>` +
+      `<th class="px-2.5 py-2.5">Obra</th>` +
+      periodosAnio.map(p => `<th class="px-1.5 py-2.5 text-center">${p.slice(5)}</th>`).join("") +
+      `<th class="px-2.5 py-2.5 text-right">Pagado</th>` +
+      `<th class="px-2.5 py-2.5 text-right">Debe</th>`;
   }
 
   const mesesExigibles = obtenerMesesExigiblesEnAnio(anioNum, new Date());
+  const montoExigiblePorHermano = mesesExigibles * MONTO_CUOTA_MENSUAL;
 
   const filasFiltradas = (DB.cuotas || []).filter(c => {
     const obraNorm = typeof normalizarObraTexto === "function"
@@ -3550,7 +3540,7 @@ function renderCuotas() {
   if (!tbody) return;
 
   if (filasFiltradas.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="15" class="px-4 py-6 text-center text-slate-500">No hay registros de cuotas para este filtro.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="16" class="px-4 py-6 text-center text-slate-500">No hay registros de cuotas para este filtro.</td></tr>`;
   } else {
     tbody.innerHTML = filasFiltradas.map(c => {
       const idH = String(c.ID_Hermano || "").trim();
@@ -3587,10 +3577,11 @@ function renderCuotas() {
 
       return `
         <tr class="hover:bg-slate-50">
-          <td class="px-2.5 py-2 font-semibold sticky left-0 bg-white z-10 whitespace-nowrap">${c.Nombres_Apellidos}</td>
+          <td class="px-3 py-2 font-semibold sticky left-0 bg-white z-10 whitespace-nowrap">${c.Nombres_Apellidos}</td>
+          <td class="px-2.5 py-2 text-slate-500 whitespace-nowrap">${c.Obra}</td>
           ${cells}
-          <td class="px-2 py-2 text-right font-bold text-emerald-700 whitespace-nowrap">S/ ${pagadoMonto.toFixed(2)}</td>
-          <td class="px-2 py-2 text-right font-bold ${deudaMonto > 0 ? "text-red-700" : "text-slate-400"} whitespace-nowrap">S/ ${deudaMonto.toFixed(2)}</td>
+          <td class="px-2.5 py-2 text-right font-bold text-emerald-700 whitespace-nowrap">S/ ${pagadoMonto.toFixed(2)}</td>
+          <td class="px-2.5 py-2 text-right font-bold ${deudaMonto > 0 ? "text-red-700" : "text-slate-400"} whitespace-nowrap">S/ ${deudaMonto.toFixed(2)}</td>
         </tr>
       `;
     }).join("");
@@ -3601,12 +3592,10 @@ function renderCuotas() {
   const valRec = document.getElementById("total-recaudado-global");
   const valDeu = document.getElementById("total-deuda-anio");
 
-  if (lblRec) lblRec.textContent = `Recaudado ${anioStr}`;
-  if (lblDeu) lblDeu.textContent = `Deuda ${anioStr}`;
+  if (lblRec) lblRec.textContent = `Total Recaudado ${anioStr}`;
+  if (lblDeu) lblDeu.textContent = `Total Deuda ${anioStr}`;
   if (valRec) valRec.textContent = `S/ ${totalRecaudadoAnio.toFixed(2)}`;
   if (valDeu) valDeu.textContent = `S/ ${totalDeudaAnio.toFixed(2)}`;
-
-  requestAnimationFrame(ajustarTopEncabezadoCuotas);
 }
 
 function toggleCuota(idHermano, periodo, pagado) {
@@ -3629,6 +3618,7 @@ function toggleCuota(idHermano, periodo, pagado) {
     cambiosCuotasPendientes[key].pagado = nuevoPagado;
   }
 
+  // Si volvió exactamente a su estado original antes de guardar, quitamos el pendiente
   if (cambiosCuotasPendientes[key].pagado === cambiosCuotasPendientes[key].valorOriginal) {
     delete cambiosCuotasPendientes[key];
   }
