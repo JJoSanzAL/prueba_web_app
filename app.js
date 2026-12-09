@@ -3412,47 +3412,259 @@ async function guardarSoloEvangelismo() {
 /* =========================================================
    8. CONTROL DE CUOTAS
    ========================================================= */
-function renderCuotas() {
-  const thead = document.getElementById("cuotas-thead");
-  thead.innerHTML = `<th class="px-3 py-3 sticky left-0 bg-slate-800">Hermano</th><th class="px-3 py-3">Obra</th>` +
-    PERIODOS_CUOTAS.map(p => `<th class="px-2 py-3 text-center">${p.slice(2)}</th>`).join("") +
-    `<th class="px-3 py-3 text-right">Total S/</th>`;
+const MONTO_CUOTA_MENSUAL = 2;
+const ANIO_INICIO_CUOTAS = 2026;
+let cambiosCuotasPendientes = {}; // clave: `${idHermano}__${periodo}` -> { idHermano, periodo, pagado, valorOriginal }
 
-  let totalGlobal = 0;
-  const tbody = document.getElementById("cuotas-tbody");
-  tbody.innerHTML = DB.cuotas.map(c => {
-    let countP = 0;
-    const cells = PERIODOS_CUOTAS.map(p => {
-      const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
-      if (isPaid) countP++;
-      return `
-        <td class="px-1.5 py-2 text-center">
-          <button type="button" onclick="toggleCuota('${c.ID_Hermano}', '${p}', ${!isPaid})"
-            class="w-7 h-7 rounded font-bold transition ${isPaid ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}">
-            ${isPaid ? 'P' : '·'}
-          </button>
-        </td>
-      `;
-    }).join("");
-    const monto = countP * 2;
-    totalGlobal += monto;
-    return `
-      <tr class="hover:bg-slate-50">
-        <td class="px-3 py-2 font-semibold sticky left-0 bg-white">${c.Nombres_Apellidos}</td>
-        <td class="px-3 py-2 text-slate-500">${c.Obra}</td>
-        ${cells}
-        <td class="px-3 py-2 text-right font-bold text-emerald-700">S/ ${monto.toFixed(2)}</td>
-      </tr>
-    `;
-  }).join("");
-  document.getElementById("total-recaudado-global").textContent = `S/ ${totalGlobal.toFixed(2)}`;
+function obtenerAniosDisponiblesCuotas() {
+  const aniosSet = new Set([String(ANIO_INICIO_CUOTAS)]);
+  (PERIODOS_CUOTAS || []).forEach(p => {
+    const y = String(p || "").slice(0, 4);
+    if (/^\d{4}$/.test(y) && Number(y) >= ANIO_INICIO_CUOTAS) aniosSet.add(y);
+  });
+  (DB.cuotas || []).forEach(row => {
+    Object.keys(row || {}).forEach(k => {
+      const m = String(k || "").match(/^(\d{4})-(\d{2})$/);
+      if (m && Number(m[1]) >= ANIO_INICIO_CUOTAS) aniosSet.add(m[1]);
+    });
+  });
+  return Array.from(aniosSet).sort();
 }
 
-async function toggleCuota(idHermano, periodo, pagado) {
-  const row = DB.cuotas.find(c => c.ID_Hermano === idHermano);
-  if (row) row[periodo] = pagado ? "P" : "";
+function poblarSelectorAnioCuotas() {
+  const sel = document.getElementById("cuotas-filtro-anio");
+  if (!sel) return;
+  const anios = obtenerAniosDisponiblesCuotas();
+  const anioActualStr = String(new Date().getFullYear());
+  const prev = sel.value;
+
+  sel.innerHTML = anios.map(a => `<option value="${a}">${a}</option>`).join("");
+
+  if (prev && anios.includes(prev)) {
+    sel.value = prev;
+  } else if (anios.includes(anioActualStr)) {
+    sel.value = anioActualStr;
+  } else {
+    sel.value = anios[anios.length - 1] || String(ANIO_INICIO_CUOTAS);
+  }
+}
+
+function obtenerMesesExigiblesEnAnio(anioNum, fechaHoy = new Date()) {
+  if (!Number.isFinite(anioNum) || anioNum < ANIO_INICIO_CUOTAS) return 0;
+  const anioHoy = fechaHoy.getFullYear();
+  const mesHoy = fechaHoy.getMonth() + 1; // 1..12
+
+  if (anioNum < anioHoy) return 12;
+  if (anioNum === anioHoy) return mesHoy;
+  return 0; // Años futuros aún no vencen meses
+}
+
+function actualizarBadgePendientesCuotas() {
+  const badge = document.getElementById("badge-cuotas-pendientes");
+  const btn = document.getElementById("btn-guardar-cuotas");
+  const totalPend = Object.keys(cambiosCuotasPendientes).length;
+
+  if (badge) {
+    if (totalPend > 0) {
+      badge.textContent = String(totalPend);
+      badge.classList.remove("hidden");
+      badge.classList.add("flex");
+    } else {
+      badge.textContent = "0";
+      badge.classList.add("hidden");
+      badge.classList.remove("flex");
+    }
+  }
+  if (btn) {
+    btn.title = totalPend > 0
+      ? `Guardar ${totalPend} cambio(s) de cuotas`
+      : "Guardar cambios de cuotas";
+  }
+}
+
+function renderCuotas() {
+  poblarSelectorAnioCuotas();
+  actualizarBadgePendientesCuotas();
+
+  const selObra = document.getElementById("cuotas-filtro-obra");
+  const selAnio = document.getElementById("cuotas-filtro-anio");
+  const inpBuscar = document.getElementById("cuotas-buscar-hermano");
+
+  const obraFiltro = selObra ? selObra.value : "TODAS";
+  const anioStr = selAnio ? selAnio.value : String(ANIO_INICIO_CUOTAS);
+  const anioNum = Number(anioStr) || ANIO_INICIO_CUOTAS;
+  const qBusq = typeof normalizarBusquedaTexto === "function"
+    ? normalizarBusquedaTexto(inpBuscar?.value || "")
+    : String(inpBuscar?.value || "").toLowerCase().trim();
+
+  const periodosAnio = Array.from({ length: 12 }, (_, idx) => {
+    const mm = String(idx + 1).padStart(2, "0");
+    return `${anioStr}-${mm}`;
+  });
+
+  const thead = document.getElementById("cuotas-thead");
+  if (thead) {
+    thead.innerHTML =
+      `<th class="px-3 py-2.5 sticky left-0 bg-slate-800 z-10">Hermano</th>` +
+      `<th class="px-2.5 py-2.5">Obra</th>` +
+      periodosAnio.map(p => `<th class="px-1.5 py-2.5 text-center">${p.slice(5)}</th>`).join("") +
+      `<th class="px-2.5 py-2.5 text-right">Pagado</th>` +
+      `<th class="px-2.5 py-2.5 text-right">Debe</th>`;
+  }
+
+  const mesesExigibles = obtenerMesesExigiblesEnAnio(anioNum, new Date());
+  const montoExigiblePorHermano = mesesExigibles * MONTO_CUOTA_MENSUAL;
+
+  const filasFiltradas = (DB.cuotas || []).filter(c => {
+    const obraNorm = typeof normalizarObraTexto === "function"
+      ? (normalizarObraTexto(c.Obra) || String(c.Obra || "").trim())
+      : String(c.Obra || "").trim();
+    if (obraFiltro !== "TODAS" && obraNorm !== obraFiltro) return false;
+
+    if (qBusq) {
+      const nombreNorm = typeof normalizarBusquedaTexto === "function"
+        ? normalizarBusquedaTexto(c.Nombres_Apellidos || "")
+        : String(c.Nombres_Apellidos || "").toLowerCase();
+      const idNorm = typeof normalizarBusquedaTexto === "function"
+        ? normalizarBusquedaTexto(c.ID_Hermano || "")
+        : String(c.ID_Hermano || "").toLowerCase();
+      if (!nombreNorm.includes(qBusq) && !idNorm.includes(qBusq)) return false;
+    }
+    return true;
+  });
+
+  let totalRecaudadoAnio = 0;
+  let totalDeudaAnio = 0;
+
+  const tbody = document.getElementById("cuotas-tbody");
+  if (!tbody) return;
+
+  if (filasFiltradas.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="16" class="px-4 py-6 text-center text-slate-500">No hay registros de cuotas para este filtro.</td></tr>`;
+  } else {
+    tbody.innerHTML = filasFiltradas.map(c => {
+      const idH = String(c.ID_Hermano || "").trim();
+      let countP = 0;
+
+      const cells = periodosAnio.map(p => {
+        const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
+        if (isPaid) countP++;
+        const keyPend = `${idH}__${p}`;
+        const esPendiente = Boolean(cambiosCuotasPendientes[keyPend]);
+
+        const btnCls = isPaid
+          ? "bg-emerald-600 text-white"
+          : "bg-slate-100 text-slate-400 hover:bg-slate-200";
+        const ringPend = esPendiente ? "ring-2 ring-amber-400 ring-offset-1" : "";
+
+        return `
+          <td class="px-1 py-1.5 text-center">
+            <button type="button" onclick="toggleCuota('${idH}', '${p}', ${!isPaid})"
+              title="${p} (${isPaid ? "Pagado" : "Pendiente"})${esPendiente ? " • Cambio sin guardar" : ""}"
+              class="w-7 h-7 rounded font-bold transition ${btnCls} ${ringPend}">
+              ${isPaid ? "P" : "·"}
+            </button>
+          </td>
+        `;
+      }).join("");
+
+      const pagadoMonto = countP * MONTO_CUOTA_MENSUAL;
+      const mesesAdeudados = Math.max(0, mesesExigibles - countP);
+      const deudaMonto = mesesAdeudados * MONTO_CUOTA_MENSUAL;
+
+      totalRecaudadoAnio += pagadoMonto;
+      totalDeudaAnio += deudaMonto;
+
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-semibold sticky left-0 bg-white z-10 whitespace-nowrap">${c.Nombres_Apellidos}</td>
+          <td class="px-2.5 py-2 text-slate-500 whitespace-nowrap">${c.Obra}</td>
+          ${cells}
+          <td class="px-2.5 py-2 text-right font-bold text-emerald-700 whitespace-nowrap">S/ ${pagadoMonto.toFixed(2)}</td>
+          <td class="px-2.5 py-2 text-right font-bold ${deudaMonto > 0 ? "text-red-700" : "text-slate-400"} whitespace-nowrap">S/ ${deudaMonto.toFixed(2)}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  const lblRec = document.getElementById("label-recaudado-anio");
+  const lblDeu = document.getElementById("label-deuda-anio");
+  const valRec = document.getElementById("total-recaudado-global");
+  const valDeu = document.getElementById("total-deuda-anio");
+
+  if (lblRec) lblRec.textContent = `Total Recaudado ${anioStr}`;
+  if (lblDeu) lblDeu.textContent = `Total Deuda ${anioStr}`;
+  if (valRec) valRec.textContent = `S/ ${totalRecaudadoAnio.toFixed(2)}`;
+  if (valDeu) valDeu.textContent = `S/ ${totalDeudaAnio.toFixed(2)}`;
+}
+
+function toggleCuota(idHermano, periodo, pagado) {
+  const idClean = String(idHermano || "").trim();
+  const row = (DB.cuotas || []).find(c => String(c.ID_Hermano || "").trim() === idClean);
+  if (!row) return;
+
+  const key = `${idClean}__${periodo}`;
+  const nuevoPagado = Boolean(pagado);
+
+  if (!cambiosCuotasPendientes[key]) {
+    const estadoInicialPagado = String(row[periodo] || "").trim().toUpperCase() === "P";
+    cambiosCuotasPendientes[key] = {
+      idHermano: idClean,
+      periodo,
+      pagado: nuevoPagado,
+      valorOriginal: estadoInicialPagado
+    };
+  } else {
+    cambiosCuotasPendientes[key].pagado = nuevoPagado;
+  }
+
+  // Si volvió exactamente a su estado original antes de guardar, quitamos el pendiente
+  if (cambiosCuotasPendientes[key].pagado === cambiosCuotasPendientes[key].valorOriginal) {
+    delete cambiosCuotasPendientes[key];
+  }
+
+  row[periodo] = nuevoPagado ? "P" : "";
   renderCuotas();
-  await enviarAccion({ action: "toggleCuota", id_hermano: idHermano, periodo, pagado });
+}
+
+async function guardarCambiosCuotas() {
+  const pendientesArr = Object.values(cambiosCuotasPendientes);
+  if (pendientesArr.length === 0) {
+    alert("No hay cambios pendientes de cuotas para guardar.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-guardar-cuotas");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="text-xs">⏳</span>`;
+  }
+
+  let huboError = false;
+  for (const item of pendientesArr) {
+    const resp = await enviarAccion({
+      action: "toggleCuota",
+      id_hermano: item.idHermano,
+      periodo: item.periodo,
+      pagado: item.pagado
+    });
+    if (resp && resp.status === "error") {
+      huboError = true;
+      break;
+    }
+  }
+
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = `<span>💾</span><span id="badge-cuotas-pendientes" class="hidden absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold items-center justify-center border border-white">0</span>`;
+  }
+
+  if (!huboError) {
+    cambiosCuotasPendientes = {};
+    actualizarBadgePendientesCuotas();
+    renderCuotas();
+    alert("¡Cuotas guardadas en Google Sheets!");
+  }
 }
 
 /* =========================================================
