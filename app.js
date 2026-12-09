@@ -962,12 +962,11 @@ function construirMapaMatriculados() {
 }
 
 function obtenerOrigenRegistroAsis(reg, matMap) {
-  const origenReg = normalizarObraTexto(reg?.Obra) || String(reg?.Obra || "").trim();
-  if (origenReg) return origenReg;
-  const idH = String(reg?.ID_Hermano || reg?.ID || "").trim();
+  const idH = String(reg.ID_Hermano || reg.ID || "").trim();
   const mat = matMap ? matMap.get(idH) : null;
   const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
-  return origenMat || "";
+  const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+  return origenMat || origenReg || "";
 }
 
 function desglosarPresenciaEnRegistros(regs, obraFiltro, matMap) {
@@ -2655,10 +2654,10 @@ function renderResumenSemanal(fechaElegida) {
     enSede.forEach(r => {
       const origen = obtenerOrigenRegistroAsis(r, matMap);
       const usaVan = esRegistroPresenteEnVan(r);
-      if (usaVan) {
-        enVanObra += 1;
-      } else if (!origen || origen === obraCanon) {
+      if (origen === obraCanon && !usaVan) {
         propios += 1;
+      } else if (usaVan) {
+        enVanObra += 1;
       } else {
         deOtraCong += 1;
       }
