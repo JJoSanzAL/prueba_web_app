@@ -3417,7 +3417,7 @@ const MONTO_CUOTA_MENSUAL = 2;
 const ANIO_INICIO_CUOTAS = 2026;
 let cambiosCuotasPendientes = {}; // `${idHermano}__${periodo}` -> { idHermano, periodo, pagado, borrar, valorOriginal, fechaPago }
 let mostrarInactivosSinSaldoCuotas = false;
-let modoBorrarCuotasActivo = false;
+let modoBorrarCuotasActivo = new Set();
 
 function normalizarFechaCuotaISO(val) {
   if (!val) return "";
@@ -3975,7 +3975,6 @@ function toggleCuota(idHermano, periodo, pagado, ev = null) {
   const key = `${idClean}__${periodo}`;
   const hoyIso = new Date().toISOString().slice(0, 10);
 
-  // Si el mes ya está pagado en BD: 1er clic lo marca para quitar (rojo); 2do clic lo desmarca
   if (estadoInicialPagado) {
     if (cuotasMarcadasParaQuitar.has(key)) {
       cuotasMarcadasParaQuitar.delete(key);
@@ -3987,7 +3986,6 @@ function toggleCuota(idHermano, periodo, pagado, ev = null) {
     return;
   }
 
-  // Si el mes está pendiente en BD: marca o desmarca pago nuevo
   const evalMes = evaluarMesCuota(matInfo, periodo, historialInact, new Date());
   const nuevoPagado = Boolean(pagado);
   if (!evalMes.cobrable && nuevoPagado) {
@@ -4011,7 +4009,6 @@ function toggleCuota(idHermano, periodo, pagado, ev = null) {
   renderCuotas();
 }
 
-// Botón INDEPENDIENTE: solo guarda pagos nuevos
 async function guardarCambiosCuotas() {
   const entries = Object.entries(cambiosCuotasPendientes).filter(
     ([, item]) => !item.borrar && Boolean(item.pagado)
@@ -4055,7 +4052,6 @@ async function guardarCambiosCuotas() {
   }
 }
 
-// Botón INDEPENDIENTE: elimina de una vez en la BD los meses seleccionados para quitar
 async function quitarPagosSeleccionadosCuotas() {
   const listaQuitar = Array.from(cuotasMarcadasParaQuitar).map(key => {
     const idx = key.indexOf("__");
@@ -4067,7 +4063,7 @@ async function quitarPagosSeleccionadosCuotas() {
   });
 
   if (listaQuitar.length === 0) {
-    alert("Selecciona primero uno o más meses pagados (P) para quitarlos.");
+    alert("Haz clic en un mes pagado (P) para marcarlo en rojo y luego pulsa 'Quitar pago'.");
     return;
   }
 
