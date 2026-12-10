@@ -2712,12 +2712,15 @@ function renderResumenSemanal(fechaElegida) {
 
   const pad2 = (n) => String(n).padStart(2, "0");
 
+  const textoPresentesCopia = noSalieronTotal > 0
+    ? `${presentes.length} (Evangelizadores: ${salieronTotal} | no salieron ${pad2(noSalieronTotal)})`
+    : `${presentes.length}`;
+
   window.resumenCopiar = `
 ASISTENCIA GENERAL
 
 Matriculados: ${matriculadosTotal}
-Presentes total: ${presentes.length}
-Salieron a campo: ${salieronTotal}${noSalieronTotal > 0 ? ` (no salieron ${pad2(noSalieronTotal)})` : ""}
+Presentes total: ${textoPresentesCopia}
 Faltas: ${faltasTotal} (justificadas ${pad2(just)})
 
 ASISTENCIA EFECTIVA POR OBRA:
@@ -2747,8 +2750,18 @@ Evangelizados congregaciones: ${pad2(evCong)}
       </button>
     </div>
     <div class="flex justify-between"><span>Matriculados</span><b>${pad2(matriculadosTotal)}</b></div>
-    <div class="flex justify-between text-emerald-700 font-bold"><span>Presentes total</span><span>${pad2(presentes.length)}</span></div>
-    ${noSalieronTotal > 0 ? `<div class="flex justify-between text-amber-800 font-semibold"><span>Salieron a campo (no salieron ${pad2(noSalieronTotal)})</span><b>${pad2(salieronTotal)}</b></div>` : ""}
+    <div class="py-0.5">
+      <div class="flex justify-between text-emerald-700 font-bold">
+        <span>Presentes total</span>
+        <span>${pad2(presentes.length)}</span>
+      </div>
+      ${noSalieronTotal > 0 ? `
+        <div class="flex justify-between items-center text-emerald-600/90 text-[11px] font-semibold pl-2 mt-0.5">
+          <span>Evangelizadores (no salieron ${pad2(noSalieronTotal)})</span>
+          <span class="font-bold text-emerald-700/90">${pad2(salieronTotal)}</span>
+        </div>
+      ` : ""}
+    </div>
     <div class="flex justify-between text-red-700 font-bold"><span>Faltas</span><span>${pad2(faltasTotal)} (justificadas ${pad2(just)})</span></div>
     <div class="border-t border-slate-200 pt-1.5 space-y-1">
       <p class="text-[11px] font-extrabold text-slate-700 uppercase">Asistencia efectiva por obra:</p>
