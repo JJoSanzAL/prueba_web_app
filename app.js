@@ -2723,7 +2723,7 @@ Matriculados: ${matriculadosTotal}
 Presentes total: ${textoPresentesCopia}
 Faltas: ${faltasTotal} (justificadas ${pad2(just)})
 
-ASISTENCIA EFECTIVA POR OBRA:
+ASISTENCIA POR OBRA:
 ${detalleObras.map(d => d.lineaTxt).join("\n")}
 
 Visitantes: ${pad2(visitas)}
