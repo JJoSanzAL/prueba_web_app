@@ -2272,7 +2272,7 @@ function renderDashboard() {
     t1StdEl.classList.add("hidden");
     t1FootStdEl.classList.add("hidden");
     t1ObraMesEl.classList.remove("hidden");
-    t1ObraMesEl.classList.add("flex");
+    t1ObraMesEl.className = "flex items-center justify-between gap-4 w-full py-1";
 
     document.getElementById("kpi-presentes-om").textContent = numeradorT1;
 
@@ -2284,14 +2284,48 @@ function renderDashboard() {
     }
 
     pintarAnilloT1(pctDiagramaT1);
-    document.getElementById("kpi-just-om").textContent = just;
-    document.getElementById("kpi-injust-om").textContent = inj;
-    document.getElementById("kpi-visitas-om").textContent = vis;
 
+    // Fila inferior: Just, Injust y (en Total ADALPE mensual) No salieron
+    const justOmEl = document.getElementById("kpi-just-om");
+    const injOmEl = document.getElementById("kpi-injust-om");
+    const visOmEl = document.getElementById("kpi-visitas-om");
+
+    if (justOmEl) justOmEl.textContent = just;
+    if (injOmEl) injOmEl.textContent = inj;
+
+    const footerRowEl = (justOmEl && justOmEl.closest("div")) ? justOmEl.closest("div") : null;
+    if (footerRowEl) {
+      footerRowEl.className = "flex items-center gap-3 text-xs pt-2 mt-2 border-t border-slate-100";
+      if (justOmEl && justOmEl.parentElement) justOmEl.parentElement.className = "font-bold text-amber-600";
+      if (injOmEl && injOmEl.parentElement) injOmEl.parentElement.className = "font-bold text-red-600";
+
+      // Quitar Visitas de la fila inferior si estaba ahí
+      if (visOmEl && visOmEl.parentElement && visOmEl.parentElement === footerRowEl) {
+        visOmEl.parentElement.classList.add("hidden");
+      }
+
+      // Colocar "No salieron: X" en la fila inferior (en Total ADALPE mensual)
+      let noSalOmEl = document.getElementById("kpi-nosal-om");
+      if (esModoMesTotalAdalpe && noSalieronEnSeleccion > 0) {
+        if (!noSalOmEl) {
+          noSalOmEl = document.createElement("span");
+          noSalOmEl.id = "kpi-nosal-om";
+          footerRowEl.appendChild(noSalOmEl);
+        }
+        noSalOmEl.className = "font-bold text-slate-700";
+        noSalOmEl.textContent = `No salieron: ${noSalieronEnSeleccion}`;
+      } else if (noSalOmEl) {
+        noSalOmEl.remove();
+      }
+    }
+
+    // Columna derecha en la fila superior: Visitas arriba y apoyos (si aplica en obra específica) debajo
     const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
     if (apoyoOmWrap) {
-      apoyoOmWrap.className = "flex flex-col gap-0.5 text-[11px] leading-tight shrink-0";
+      apoyoOmWrap.className = "flex flex-col items-end justify-center gap-0.5 text-xs shrink-0 mr-2";
       const lineasOm = [];
+
+      lineasOm.push(`<div class="font-bold text-sky-700">Visitas: ${vis}</div>`);
 
       if (esModoMesObraEspecifica) {
         const detallesObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap, fechasKpi);
@@ -2311,20 +2345,13 @@ function renderDashboard() {
         }
         apoyoOmWrap.title = detallesObraMes.map(i => i.texto).join(" | ") || `No salieron: ${noSalieronPropiosEnObra}`;
       } else {
-        // En Total ADALPE mensual no se hace distinción entre congregaciones;
-        // los que no salieron van en la línea inferior junto a Just e Injust.
         apoyoOmWrap.title = "";
       }
 
-      if (lineasOm.length > 0) {
-        apoyoOmWrap.innerHTML = lineasOm.join("");
-        apoyoOmWrap.classList.remove("hidden");
-      } else {
-        apoyoOmWrap.innerHTML = "";
-        apoyoOmWrap.title = "";
-        apoyoOmWrap.classList.add("hidden");
-      }
+      apoyoOmWrap.innerHTML = lineasOm.join("");
+      apoyoOmWrap.classList.remove("hidden");
     }
+  }
 
     // Fila inferior en vista mensual: si es Total ADALPE, incluye "No salieron: X" junto a Just e Injust
     const justOmEl = document.getElementById("kpi-just-om");
