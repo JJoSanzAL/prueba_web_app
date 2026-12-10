@@ -2058,6 +2058,8 @@ function renderDashboard() {
   const efectivosPropiosSalieron = Math.max(0, presEfectivos - noSalieronPropiosEnObra);
   const efectivosEnCampoSalieron = Math.max(0, totalHermanosEnCampo - noSalieronEnSeleccion);
 
+  // En Total ADALPE no se hace distinción entre congregaciones ni se agrega/quita de más:
+  // efectivos que salieron a campo (31) y quienes no salieron (9) se mantienen limpios.
   const salidosEfectivosBase = obra === "TODAS"
     ? efectivosEnCampoSalieron
     : efectivosPropiosSalieron;
@@ -2084,23 +2086,17 @@ function renderDashboard() {
     const lineasBadge = [];
     let tituloBadge = "";
 
-    if (esModoMesTotalAdalpe || esModoViernesTotalAdalpe) {
-      if (resumenCompactoAdalpe.length > 0) {
-        lineasBadge.push(resumenCompactoAdalpe.join(" · "));
-        tituloBadge = tooltipDetalleAdalpe;
+    // En vista de fecha específica + obra específica solo mostramos detalles de lo ocurrido en esa fecha/obra
+    if (!esVistaMensual && obra !== "TODAS") {
+      if (desgloseKpi.enVan > 0) lineasBadge.push(`Van: ${desgloseKpi.enVan}`);
+      if (desgloseKpi.otraCongregacion > 0) lineasBadge.push(`Apoyo cong.: ${desgloseKpi.otraCongregacion}`);
+      if (noSalieronPropiosEnObra > 0) lineasBadge.push(`No salieron: ${noSalieronPropiosEnObra}`);
+      tituloBadge = lineasBadge.join(" | ");
+    } else if (esModoViernesTotalAdalpe) {
+      if (noSalieronEnSeleccion > 0) {
+        lineasBadge.push(`No salieron: ${noSalieronEnSeleccion}`);
+        tituloBadge = `No salieron a campo: ${noSalieronEnSeleccion}`;
       }
-    } else if (!esModoMesObraEspecifica) {
-      const partesApoyoTarjeta = [];
-      if (desgloseKpi.enVan > 0) partesApoyoTarjeta.push(`Van: ${desgloseKpi.enVan}`);
-      if (desgloseKpi.otraCongregacion > 0) partesApoyoTarjeta.push(`Apoyo cong.: ${desgloseKpi.otraCongregacion}`);
-      if (partesApoyoTarjeta.length > 0) {
-        lineasBadge.push(partesApoyoTarjeta.join(" · "));
-        tituloBadge = partesApoyoTarjeta.join(" | ");
-      }
-    }
-
-    if (noSalieronEnSeleccion > 0) {
-      lineasBadge.push(`No salieron: ${noSalieronEnSeleccion}`);
     }
 
     if (lineasBadge.length > 0) {
@@ -2109,7 +2105,7 @@ function renderDashboard() {
           ? `<div>${l}</div>`
           : `<div class="text-[11px] font-bold text-amber-800 mt-0.5">${l}</div>`
       ).join("");
-      apoyoBadgeEl.title = tituloBadge || `No salieron a campo: ${noSalieronEnSeleccion}`;
+      apoyoBadgeEl.title = tituloBadge;
       apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
     } else {
       apoyoBadgeEl.textContent = "";
@@ -2222,6 +2218,7 @@ function renderDashboard() {
     return base > 0 ? Math.round((pVal / base) * 100) : 0;
   });
 
+  // Donut y fracción solo en vista mensual (Todas las semanas del periodo)
   const aplicaDiagramaFraccionT1 = esVistaMensual;
 
   const sumaHabilitadosPeriodo = serieHabilitados.reduce((acc, v) => acc + (Number(v) || 0), 0);
@@ -2293,7 +2290,7 @@ function renderDashboard() {
 
     const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
     if (apoyoOmWrap) {
-      apoyoOmWrap.className = "flex flex-col gap-0.5 text-[11px] leading-tight max-w-[130px] shrink-0";
+      apoyoOmWrap.className = "flex flex-col gap-0.5 text-[11px] leading-tight shrink-0";
       const lineasOm = [];
 
       if (esModoMesObraEspecifica) {
@@ -2314,10 +2311,9 @@ function renderDashboard() {
         }
         apoyoOmWrap.title = detallesObraMes.map(i => i.texto).join(" | ") || `No salieron: ${noSalieronPropiosEnObra}`;
       } else {
-        if (noSalieronEnSeleccion > 0) {
-          lineasOm.push(`<div class="font-bold text-amber-800">No salieron: ${noSalieronEnSeleccion}</div>`);
-        }
-        apoyoOmWrap.title = `No salieron en el periodo: ${noSalieronEnSeleccion}`;
+        // En Total ADALPE mensual no se hace distinción entre congregaciones;
+        // los que no salieron van en la línea inferior junto a Just e Injust.
+        apoyoOmWrap.title = "";
       }
 
       if (lineasOm.length > 0) {
@@ -2329,7 +2325,25 @@ function renderDashboard() {
         apoyoOmWrap.classList.add("hidden");
       }
     }
+
+    // Fila inferior en vista mensual: si es Total ADALPE, incluye "No salieron: X" junto a Just e Injust
+    const justOmEl = document.getElementById("kpi-just-om");
+    if (justOmEl && justOmEl.parentElement) {
+      let noSalOmEl = document.getElementById("kpi-nosal-om");
+      if (esModoMesTotalAdalpe && noSalieronEnSeleccion > 0) {
+        if (!noSalOmEl) {
+          noSalOmEl = document.createElement("span");
+          noSalOmEl.id = "kpi-nosal-om";
+          noSalOmEl.className = "ml-2 text-amber-800 font-bold";
+          justOmEl.parentElement.appendChild(noSalOmEl);
+        }
+        noSalOmEl.textContent = `No salieron: ${noSalieronEnSeleccion}`;
+      } else if (noSalOmEl) {
+        noSalOmEl.remove();
+      }
+    }
   } else {
+    // Vista de fecha específica: sin donut ni porcentaje, solo detalles de lo ocurrido
     if (t1ObraMesEl) {
       t1ObraMesEl.classList.add("hidden");
       t1ObraMesEl.classList.remove("flex");
