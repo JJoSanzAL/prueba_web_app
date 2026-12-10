@@ -884,71 +884,36 @@ function togglePanelFlotante(nombre) {
    5. DASHBOARD Y GRÁFICOS
    ========================================================= */
 function inicializarFiltros() {
+  const meses = [...new Set(DB.asistencia.map(a => mesClave(a.Anio_Mes, a.Fecha)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
   const selMes = document.getElementById("filtro-mes");
-  if (!selMes) return;
-
-  const meses = [...new Set(
-    (DB.asistencia || [])
-      .map(a => mesClave(a.Anio_Mes, a.Fecha))
-      .filter(m => /^\d{4}-\d{2}$/.test(m))
-  )].sort();
-
-  const prevMes = selMes.value;
   selMes.innerHTML = `<option value="TODOS">Todo el Año 2026</option>` +
     meses.map(m => `<option value="${m}">${m}</option>`).join("");
-
-  if (prevMes && (prevMes === "TODOS" || meses.includes(prevMes))) {
-    selMes.value = prevMes;
-  } else if (meses.length > 0) {
-    selMes.value = meses[meses.length - 1];
-  } else {
-    selMes.value = "TODOS";
-  }
-
+  if (meses.length > 0) selMes.value = meses[meses.length - 1];
   actualizarFiltroFechas();
 }
 
 function actualizarFiltroFechas() {
-  const selMes = document.getElementById("filtro-mes");
+  const mes = document.getElementById("filtro-mes").value;
+  const fechas = [...new Set(DB.asistencia
+    .filter(a => mes === "TODOS" || mesClave(a.Anio_Mes, a.Fecha) === mes)
+    .map(a => claveFecha(a.Fecha))
+    .filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f)))].sort();
   const selFecha = document.getElementById("filtro-fecha");
-  if (!selFecha) return;
-
-  const mes = selMes ? selMes.value : "TODOS";
-  const fechas = [...new Set(
-    (DB.asistencia || [])
-      .filter(a => mes === "TODOS" || mesClave(a.Anio_Mes, a.Fecha) === mes)
-      .map(a => claveFecha(a.Fecha))
-      .filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f))
-  )].sort();
-
-  const prevFecha = selFecha.value;
   selFecha.innerHTML = `<option value="TODAS">Todas las semanas del periodo</option>` +
     fechas.map(f => `<option value="${f}">Viernes ${fechaDMA(f)}</option>`).join("");
-
-  if (prevFecha && (prevFecha === "TODAS" || fechas.includes(prevFecha))) {
-    selFecha.value = prevFecha;
-  } else {
-    selFecha.value = "TODAS";
-  }
 }
 
 function obtenerVisitasPorObraYFecha(fechaIso, obraNombre) {
-  const fIso = claveFecha(fechaIso);
-  if (!fIso) return 0;
-
-  const obrasTarget = (!obraNombre || obraNombre === "TODAS")
-    ? OBRAS
-    : [normalizarObraTexto(obraNombre) || obraNombre];
-
+  const obrasTarget = (!obraNombre || obraNombre === "TODAS") ? OBRAS : [obraNombre];
   let total = 0;
 
   obrasTarget.forEach(o => {
-    const evRow = (DB.evangelismo || []).find(r =>
-      claveFecha(r.Fecha) === fIso &&
+    const evRow = DB.evangelismo.find(r =>
+      claveFecha(r.Fecha) === fechaIso &&
       normalizarObraTexto(r.Obra) === o
     );
     const tieneValorSheet = evRow && evRow.Visitas !== undefined && evRow.Visitas !== null && String(evRow.Visitas).trim() !== "";
-    const cacheKey = `${fIso}__${o}`;
+    const cacheKey = `${fechaIso}__${o}`;
 
     if (tieneValorSheet) {
       const vSheet = Number(evRow.Visitas) || 0;
@@ -958,8 +923,8 @@ function obtenerVisitasPorObraYFecha(fechaIso, obraNombre) {
       total += (Number(visitasCache[cacheKey]) || 0);
     }
 
-    const asisVisitas = (DB.asistencia || []).filter(r =>
-      claveFecha(r.Fecha) === fIso &&
+    const asisVisitas = DB.asistencia.filter(r =>
+      claveFecha(r.Fecha) === fechaIso &&
       normalizarObraTexto(r.Obra) === o &&
       Number(r.Codigo) === 3
     ).length;
@@ -981,10 +946,10 @@ function esRegistroPresenteEnVan(reg) {
 }
 
 function obtenerSedeAsistenciaNormalizada(reg) {
-  const sedeRaw = String(reg?.Sede_Asistencia || reg?.sede_asistencia || "").trim();
+  const sedeRaw = String(reg.Sede_Asistencia || reg.sede_asistencia || "").trim();
   const sedeNorm = sedeRaw ? (normalizarObraTexto(sedeRaw) || sedeRaw) : "";
   if (sedeNorm && OBRAS.includes(sedeNorm)) return sedeNorm;
-  const origenReg = normalizarObraTexto(reg?.Obra) || String(reg?.Obra || "").trim();
+  const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
   return origenReg || sedeNorm || OBRAS[0];
 }
 
@@ -1010,13 +975,10 @@ function desglosarPresenciaEnRegistros(regs, obraFiltro, matMap) {
   let propios = 0;
   let enVan = 0;
   let otraCongregacion = 0;
-  const sedesApoyoSet = new Set();
 
-  (regs || []).forEach(r => {
+  regs.forEach(r => {
     if (!r || parsearCodigoAsistencia(r) !== 1) return;
-    const idH = String(r.ID_Hermano || r.ID || "").trim();
-    const fIso = claveFecha(r.Fecha);
-    if (idH && estaInactivoEnFecha(idH, fIso)) return;
+    if (estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha))) return;
 
     const sedeEf = obtenerSedeAsistenciaNormalizada(r);
     if (obraFiltro && obraFiltro !== "TODAS" && sedeEf !== obraFiltro) return;
@@ -1029,17 +991,14 @@ function desglosarPresenciaEnRegistros(regs, obraFiltro, matMap) {
         propios += 1;
       } else if (usaVan) {
         enVan += 1;
-        if (origen && origen !== obraFiltro) sedesApoyoSet.add(origen);
       } else {
         otraCongregacion += 1;
-        if (origen && origen !== obraFiltro) sedesApoyoSet.add(origen);
       }
     } else {
       if (usaVan) {
         enVan += 1;
       } else if (origen && sedeEf && origen !== sedeEf) {
         otraCongregacion += 1;
-        sedesApoyoSet.add(origen);
       } else {
         propios += 1;
       }
@@ -1048,14 +1007,7 @@ function desglosarPresenciaEnRegistros(regs, obraFiltro, matMap) {
 
   const apoyoTotal = enVan + otraCongregacion;
   const totalEnCampo = propios + apoyoTotal;
-  return {
-    propios,
-    enVan,
-    otraCongregacion,
-    apoyoTotal,
-    totalEnCampo,
-    sedesApoyo: Array.from(sedesApoyoSet)
-  };
+  return { propios, enVan, otraCongregacion, apoyoTotal, totalEnCampo };
 }
 
 function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
@@ -1063,7 +1015,7 @@ function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
   const congPorFechaSede = new Map();
   let totalCongregacionSinFechaSede = 0;
 
-  (asisActivos || []).forEach(r => {
+  asisActivos.forEach(r => {
     if (!r || parsearCodigoAsistencia(r) !== 1) return;
     const sedeEf = obtenerSedeAsistenciaNormalizada(r);
     const origen = obtenerOrigenRegistroAsis(r, matMap);
@@ -1106,7 +1058,9 @@ function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
     lineas.push(`+ ${totalCongregacionSinFechaSede} congregación`);
   }
 
-  return { lineas };
+  return {
+    lineas
+  };
 }
 
 function extraerDestinoVanEnRegistro(reg) {
@@ -1136,6 +1090,7 @@ function calcularBaseYVanObraEnFecha(fechaIso, obraNombre, matMap) {
 
   let presentesPropios = 0;
   let faltasPropias = 0;
+
   const vanSalidasPorDestino = new Map();
 
   regsFecha.forEach(r => {
@@ -1195,7 +1150,7 @@ function calcularBaseYVanObraEnFecha(fechaIso, obraNombre, matMap) {
 function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap, fechasPeriodo) {
   const eventos = [];
 
-  (asisActivos || []).forEach(r => {
+  asisActivos.forEach(r => {
     if (!r || parsearCodigoAsistencia(r) !== 1) return;
     const sedeEf = obtenerSedeAsistenciaNormalizada(r);
     if (obraFiltro && obraFiltro !== "TODAS" && sedeEf !== obraFiltro) return;
@@ -1216,7 +1171,7 @@ function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap, fechasP
 
   const fechasTarget = Array.isArray(fechasPeriodo) && fechasPeriodo.length > 0
     ? fechasPeriodo
-    : [...new Set((asisActivos || []).map(r => claveFecha(r.Fecha)).filter(Boolean))];
+    : [...new Set(asisActivos.map(r => claveFecha(r.Fecha)).filter(Boolean))];
 
   fechasTarget.forEach(fIso => {
     const calc = calcularBaseYVanObraEnFecha(fIso, obraFiltro, matMap);
@@ -1319,7 +1274,6 @@ function obtenerImagenVanSvg(colorHex) {
 }
 
 function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
-  if (!ctx) return;
   const img = obtenerImagenVanSvg(colorHex);
   const w = 22;
   const h = 15;
@@ -1333,7 +1287,7 @@ function calcularTechoEjeY(valores, esPopup = false) {
     .map(v => Number(v))
     .filter(v => Number.isFinite(v) && v > 0);
   const maxVal = nums.length > 0 ? Math.max(...nums) : 0;
-  if (maxVal <= 0) return esPopup ? 6 : 5;
+  if (maxVal <= 0) return 5;
 
   let paso = 1;
   if (maxVal <= 10) paso = 1;
@@ -1343,24 +1297,12 @@ function calcularTechoEjeY(valores, esPopup = false) {
   else if (maxVal <= 500) paso = 50;
   else paso = 100;
 
-  return Math.ceil(maxVal / paso) * paso;
-}
-
-function obtenerStepEjeY(maxSugerido) {
-  const m = Number(maxSugerido) || 5;
-  if (m <= 10) return 1;
-  if (m <= 20) return 2;
-  if (m <= 50) return 10;
-  if (m <= 100) return 20;
-  if (m <= 500) return 50;
-  return 100;
+  const techo = Math.ceil(maxVal / paso) * paso;
+  return techo;
 }
 
 function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr, congArr, labelsArr, esPopup = false, congDetalleArr = null) {
   if (instanceRef) instanceRef.destroy();
-  const canvasEl = document.getElementById(canvasId);
-  if (!canvasEl) return null;
-
   const safePropios = Array.isArray(propiosArr) ? propiosArr.map(v => Number(v) || 0) : [];
   const safeVan = Array.isArray(vanArr) ? vanArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
   const safeCong = Array.isArray(congArr) ? congArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
@@ -1377,7 +1319,7 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
   const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 9;
 
   const suggestedMax = calcularTechoEjeY([...safePropios, ...safeVan, ...safeCong, avgPropios], esPopup);
-  const stepSizeY = obtenerStepEjeY(suggestedMax);
+  const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const etiquetasPlugin = {
     id: "etiquetasHermanosApoyo_" + canvasId,
@@ -1430,7 +1372,7 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
     }
   };
 
-  return new Chart(canvasEl, {
+  return new Chart(document.getElementById(canvasId), {
     type: "bar",
     data: {
       labels: labelsArr || [],
@@ -1554,9 +1496,6 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
 
 function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, tieneVanArr, esPopup = false) {
   if (instanceRef) instanceRef.destroy();
-  const canvasEl = document.getElementById(canvasId);
-  if (!canvasEl) return null;
-
   const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
   const safeVanFlag = Array.isArray(tieneVanArr) ? tieneVanArr.map(Boolean) : safeArr.map(() => false);
 
@@ -1572,7 +1511,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
 
   const hayAlgunaVan = safeVanFlag.some(Boolean);
   const suggestedMax = calcularTechoEjeY([...safeArr, avgVal], esPopup);
-  const stepSizeY = obtenerStepEjeY(suggestedMax);
+  const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const rgbaMap = {
     "#f97316": "rgba(249, 115, 22, 0.16)",
@@ -1593,7 +1532,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       if (metaLinea && metaLinea.data) {
         metaLinea.data.forEach((pt, idx) => {
           const val = data.datasets[0]?.data?.[idx];
-          if (val === undefined || val === null || !pt || Number.isNaN(pt.x) || Number.isNaN(pt.y)) return;
+          if (val === undefined || val === null) return;
           ctx.fillStyle = colorHex;
           ctx.textBaseline = "bottom";
           ctx.fillText(String(val), pt.x, pt.y - 6);
@@ -1608,43 +1547,45 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
     }
   };
 
-  return new Chart(canvasEl, {
+  const datasets = [
+    {
+      type: "line",
+      label: labelText,
+      data: safeArr,
+      borderColor: colorHex,
+      backgroundColor: areaColor,
+      pointStyle: "circle",
+      fill: true,
+      tension: 0.15,
+      borderWidth: 2.2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      pointBackgroundColor: colorHex,
+      pointBorderColor: "#ffffff",
+      pointBorderWidth: 1.5,
+      order: 0
+    },
+    {
+      type: "line",
+      label: `Promedio (${avgVal})`,
+      data: avgSeries,
+      borderColor: "#64748b",
+      backgroundColor: "transparent",
+      pointStyle: "line",
+      borderDash: [5, 5],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+      tension: 0,
+      order: 1
+    }
+  ];
+
+  return new Chart(document.getElementById(canvasId), {
     type: "line",
     data: {
       labels: labelsArr || [],
-      datasets: [
-        {
-          type: "line",
-          label: labelText,
-          data: safeArr,
-          borderColor: colorHex,
-          backgroundColor: areaColor,
-          pointStyle: "circle",
-          fill: true,
-          tension: 0.15,
-          borderWidth: 2.2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          pointBackgroundColor: colorHex,
-          pointBorderColor: "#ffffff",
-          pointBorderWidth: 1.5,
-          order: 0
-        },
-        {
-          type: "line",
-          label: `Promedio (${avgVal})`,
-          data: avgSeries,
-          borderColor: "#64748b",
-          backgroundColor: "transparent",
-          pointStyle: "line",
-          borderDash: [5, 5],
-          borderWidth: 1.5,
-          pointRadius: 0,
-          fill: false,
-          tension: 0,
-          order: 1
-        }
-      ]
+      datasets
     },
     options: {
       responsive: true,
@@ -1898,9 +1839,8 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
 function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, tieneVanArr) {
   const el = document.getElementById(elId);
   if (!el) return;
-  if (!Array.isArray(arr) || arr.length === 0) {
+  if (!arr || arr.length === 0) {
     el.textContent = "Sin datos";
-    el.className = "text-[11px] font-semibold text-slate-500 mb-2";
     return;
   }
   const idx = (typeof idxObjetivo === "number" && idxObjetivo >= 0 && idxObjetivo < arr.length)
@@ -1982,7 +1922,7 @@ function aplicarFlechaDesdeDiferencia(flechaId, diff) {
 }
 
 function aplicarFlechaTarjeta(flechaId, arr, idxObjetivo) {
-  if (!Array.isArray(arr) || arr.length === 0 || idxObjetivo <= 0 || idxObjetivo >= arr.length) {
+  if (!arr || arr.length === 0 || idxObjetivo <= 0 || idxObjetivo >= arr.length) {
     aplicarFlechaDesdeDiferencia(flechaId, 0);
     return;
   }
@@ -1993,8 +1933,8 @@ function calcularAcumuladoMensualParaFlechas(mesSeleccionado, obra, matMap) {
   if (!/^\d{4}-\d{2}$/.test(mesSeleccionado)) return null;
 
   const mesesDisponibles = [...new Set([
-    ...(DB.asistencia || []).map(r => mesClave(r.Anio_Mes, r.Fecha)),
-    ...(DB.evangelismo || []).map(r => mesClave(r.Anio_Mes, r.Fecha))
+    ...DB.asistencia.map(r => mesClave(r.Anio_Mes, r.Fecha)),
+    ...DB.evangelismo.map(r => mesClave(r.Anio_Mes, r.Fecha))
   ].filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
 
   const idxActual = mesesDisponibles.indexOf(mesSeleccionado);
@@ -2002,7 +1942,7 @@ function calcularAcumuladoMensualParaFlechas(mesSeleccionado, obra, matMap) {
   const mesAnterior = mesesDisponibles[idxActual - 1];
 
   const resumirMes = (mClave) => {
-    const asisM = (DB.asistencia || []).filter(r => {
+    const asisM = DB.asistencia.filter(r => {
       if (mesClave(r.Anio_Mes, r.Fecha) !== mClave) return false;
       if (estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha))) return false;
       if (obra === "TODAS") return true;
@@ -2011,7 +1951,7 @@ function calcularAcumuladoMensualParaFlechas(mesSeleccionado, obra, matMap) {
       return obraOrigen === obra || sedeEfectiva === obra;
     });
 
-    const evangM = (DB.evangelismo || []).filter(r => {
+    const evangM = DB.evangelismo.filter(r => {
       if (mesClave(r.Anio_Mes, r.Fecha) !== mClave) return false;
       if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
       return true;
@@ -2035,22 +1975,18 @@ function calcularAcumuladoMensualParaFlechas(mesSeleccionado, obra, matMap) {
   };
 }
 
-function setTextoSeguro(id, valor) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = String(valor ?? "");
-}
+let presBullet = 0;
+let habBullet = 0;
+let pctBullet = 0;
+let detalleBullet = "";
 
 function renderDashboard() {
-  const mes = document.getElementById("filtro-mes")?.value || "TODOS";
-  const fecha = document.getElementById("filtro-fecha")?.value || "TODAS";
-  const obra = document.getElementById("filtro-obra")?.value || "TODAS";
+  const mes = document.getElementById("filtro-mes").value;
+  const fecha = document.getElementById("filtro-fecha").value;
+  const obra = document.getElementById("filtro-obra").value;
   const matMap = construirMapaMatriculados();
 
-  const asisLista = Array.isArray(DB.asistencia) ? DB.asistencia : [];
-  const evangLista = Array.isArray(DB.evangelismo) ? DB.evangelismo : [];
-  const matLista = Array.isArray(DB.matriculados) ? DB.matriculados : [];
-
-  const asisKpi = asisLista.filter(r => {
+  const asisKpi = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     const f = claveFecha(r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
@@ -2061,7 +1997,7 @@ function renderDashboard() {
     return obraOrigen === obra || sedeEfectiva === obra;
   });
 
-  const evangKpi = evangLista.filter(r => {
+  const evangKpi = DB.evangelismo.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     const f = claveFecha(r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
@@ -2070,7 +2006,7 @@ function renderDashboard() {
     return true;
   });
 
-  const asisKpiActivos = asisKpi.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || r.ID || "").trim(), claveFecha(r.Fecha)));
+  const asisKpiActivos = asisKpi.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
   const desgloseKpi = desglosarPresenciaEnRegistros(asisKpiActivos, obra, matMap);
   const presEfectivos = desgloseKpi.propios;
@@ -2095,10 +2031,7 @@ function renderDashboard() {
 
   const totEvang = evangKpi.reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
   const totTrat = evangKpi.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
-  const activos = matLista.filter(m =>
-    normalizarEstado(m.Estado) === "Activo" &&
-    (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)
-  ).length;
+  const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
   const esVistaMensual = (fecha === "TODAS");
@@ -2107,49 +2040,67 @@ function renderDashboard() {
   const esModoViernesTotalAdalpe = (fecha !== "TODAS" && obra === "TODAS");
   const resumenApoyoAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
 
-  const noSalieronEnSede = asisKpiActivos.filter(r => {
+  const noSalieronPropios = asisKpiActivos.filter(r => {
     if (!r || parsearCodigoAsistencia(r) !== 1 || !detectarNoSalioEnRegistro(r)) return false;
-    if (obra === "TODAS") return true;
-    return obtenerSedeAsistenciaNormalizada(r) === obra;
+    if (obra === "TODAS") return false;
+    return obtenerOrigenRegistroAsis(r, matMap) === obra;
   }).length;
 
-  const noSalieronPropiosEnObra = obra === "TODAS"
-    ? 0
-    : asisKpiActivos.filter(r => {
-        if (!r || parsearCodigoAsistencia(r) !== 1 || !detectarNoSalioEnRegistro(r)) return false;
-        return obtenerOrigenRegistroAsis(r, matMap) === obra && obtenerSedeAsistenciaNormalizada(r) === obra;
-      }).length;
+  const noSalieronCongregacion = asisKpiActivos.filter(r => {
+    if (!r || parsearCodigoAsistencia(r) !== 1 || !detectarNoSalioEnRegistro(r)) return false;
+    if (obra === "TODAS") return false;
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    return origen !== obra && sedeEf === obra;
+  }).length;
 
-  const noSalieronEnSeleccion = noSalieronEnSede;
-
-  const efectivosPropiosSalieron = Math.max(0, presEfectivos - noSalieronPropiosEnObra);
-  const efectivosEnCampoSalieron = Math.max(0, totalHermanosEnCampo - noSalieronEnSeleccion);
+  const noSalieronEnSeleccion = obra === "TODAS"
+    ? asisKpiActivos.filter(r => r && parsearCodigoAsistencia(r) === 1 && detectarNoSalioEnRegistro(r)).length
+    : noSalieronPropios + noSalieronCongregacion;
 
   const salidosEfectivosBase = obra === "TODAS"
-    ? efectivosEnCampoSalieron
-    : efectivosPropiosSalieron;
+    ? Math.max(0, presEfectivos - noSalieronEnSeleccion)
+    : Math.max(0, presEfectivos - noSalieronPropios);
 
-  const totalEnCampoEfectivos = efectivosEnCampoSalieron;
+  const totalEnCampoEfectivos = Math.max(0, totalHermanosEnCampo - noSalieronEnSeleccion);
 
   const divisorHermanos = totalEnCampoEfectivos > 0 ? totalEnCampoEfectivos : salidosEfectivosBase;
   const promEvangPorPresente = divisorHermanos > 0 ? (totEvang / divisorHermanos).toFixed(1) : "0.0";
   const promTratadosPorHermano = divisorHermanos > 0 ? (totTrat / divisorHermanos).toFixed(1) : "0.0";
+
+  const tooltipDetalleAdalpe = resumenApoyoAdalpe.lineas.length > 0
+    ? resumenApoyoAdalpe.lineas.join(" • ")
+    : "Sin movimiento de Van o apoyo entre congregaciones";
+
+  const resumenCompactoAdalpe = [];
+  if (desgloseKpi.enVan > 0) resumenCompactoAdalpe.push(`Van: ${desgloseKpi.enVan}`);
+  if (desgloseKpi.otraCongregacion > 0) resumenCompactoAdalpe.push(`Apoyo cong.: ${desgloseKpi.otraCongregacion}`);
+  if (resumenCompactoAdalpe.length === 0 && resumenApoyoAdalpe.lineas.length > 0) {
+    resumenCompactoAdalpe.push(resumenApoyoAdalpe.lineas[0]);
+  }
 
   const apoyoBadgeEl = document.getElementById("kpi-apoyo-detalle");
   if (apoyoBadgeEl) {
     const lineasBadge = [];
     let tituloBadge = "";
 
-    if (!esVistaMensual && obra !== "TODAS") {
-      if (desgloseKpi.enVan > 0) lineasBadge.push(`Van: ${desgloseKpi.enVan}`);
-      if (desgloseKpi.otraCongregacion > 0) lineasBadge.push(`Apoyo cong.: ${desgloseKpi.otraCongregacion}`);
-      if (noSalieronPropiosEnObra > 0) lineasBadge.push(`No salieron: ${noSalieronPropiosEnObra}`);
-      tituloBadge = lineasBadge.join(" | ");
-    } else if (esModoViernesTotalAdalpe) {
-      if (noSalieronEnSeleccion > 0) {
-        lineasBadge.push(`No salieron: ${noSalieronEnSeleccion}`);
-        tituloBadge = `No salieron a campo: ${noSalieronEnSeleccion}`;
+    if (esModoMesTotalAdalpe || esModoViernesTotalAdalpe) {
+      if (resumenCompactoAdalpe.length > 0) {
+        lineasBadge.push(resumenCompactoAdalpe.join(" · "));
+        tituloBadge = tooltipDetalleAdalpe;
       }
+    } else if (!esModoMesObraEspecifica) {
+      const partesApoyoTarjeta = [];
+      if (desgloseKpi.enVan > 0) partesApoyoTarjeta.push(`Van: ${desgloseKpi.enVan}`);
+      if (desgloseKpi.otraCongregacion > 0) partesApoyoTarjeta.push(`Apoyo cong.: ${desgloseKpi.otraCongregacion}`);
+      if (partesApoyoTarjeta.length > 0) {
+        lineasBadge.push(partesApoyoTarjeta.join(" · "));
+        tituloBadge = partesApoyoTarjeta.join(" | ");
+      }
+    }
+
+    if (noSalieronEnSeleccion > 0) {
+      lineasBadge.push(`No salieron: ${noSalieronEnSeleccion}`);
     }
 
     if (lineasBadge.length > 0) {
@@ -2158,7 +2109,7 @@ function renderDashboard() {
           ? `<div>${l}</div>`
           : `<div class="text-[11px] font-bold text-amber-800 mt-0.5">${l}</div>`
       ).join("");
-      apoyoBadgeEl.title = tituloBadge;
+      apoyoBadgeEl.title = tituloBadge || `No salieron a campo: ${noSalieronEnSeleccion}`;
       apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
     } else {
       apoyoBadgeEl.textContent = "";
@@ -2171,7 +2122,7 @@ function renderDashboard() {
   renderizarEtiquetaVanMisionera("badge-van-evang", hayVanEnKpi, "blue");
   renderizarEtiquetaVanMisionera("badge-van-tratados", hayVanEnKpi, "orange");
 
-  const asisPeriodo = asisLista.filter(r => {
+  const asisPeriodo = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
     if (obra === "TODAS") return true;
@@ -2180,7 +2131,7 @@ function renderDashboard() {
     return obraOrigen === obra || sedeEfectiva === obra;
   });
 
-  const evangPeriodo = evangLista.filter(r => {
+  const evangPeriodo = DB.evangelismo.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     if (mes !== "TODOS" && m !== mes) return false;
     if (obra !== "TODAS" && normalizarObraTexto(r.Obra) !== obra) return false;
@@ -2198,35 +2149,34 @@ function renderDashboard() {
   const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
 
   const desglosesPorClave = claves.map(c => {
-    const regsClave = asisLista.filter(r => coincideClave(r, c));
+    const regsClave = DB.asistencia.filter(r => coincideClave(r, c));
     return desglosarPresenciaEnRegistros(regsClave, obra, matMap);
   });
 
   const seriePres = desglosesPorClave.map(d => d.propios);
   const serieVan = desglosesPorClave.map(d => d.enVan);
   const serieCong = desglosesPorClave.map(d => d.otraCongregacion);
-  const serieCongDet = desglosesPorClave.map(d => d.sedesApoyo || []);
   const serieTieneVan = desglosesPorClave.map(d => d.enVan > 0);
 
-  const serieJust = claves.map(c => asisLista.filter(r =>
+  const serieJust = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || obtenerOrigenRegistroAsis(r, matMap) === obra) &&
-    !estaInactivoEnFecha(String(r.ID_Hermano || r.ID || "").trim(), claveFecha(r.Fecha)) &&
+    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     parsearCodigoAsistencia(r) === 2
   ).length);
 
-  const serieInj = claves.map(c => asisLista.filter(r =>
+  const serieInj = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || obtenerOrigenRegistroAsis(r, matMap) === obra) &&
-    !estaInactivoEnFecha(String(r.ID_Hermano || r.ID || "").trim(), claveFecha(r.Fecha)) &&
+    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     parsearCodigoAsistencia(r) === 0
   ).length);
 
-  const serieEv = claves.map(c => evangLista
+  const serieEv = claves.map(c => DB.evangelismo
     .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
     .reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0));
 
-  const serieTr = claves.map(c => evangLista
+  const serieTr = claves.map(c => DB.evangelismo
     .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
     .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
 
@@ -2255,8 +2205,8 @@ function renderDashboard() {
   const calcularHabilitadosEnClave = (c) => {
     const fechaRef = groupKey === "FECHA"
       ? c
-      : (asisLista.filter(r => mesClave(r.Anio_Mes, r.Fecha) === c).map(r => claveFecha(r.Fecha)).sort().pop() || `${c}-28`);
-    return matLista.filter(m =>
+      : (DB.asistencia.filter(r => mesClave(r.Anio_Mes, r.Fecha) === c).map(r => claveFecha(r.Fecha)).sort().pop() || `${c}-28`);
+    return DB.matriculados.filter(m =>
       (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra) &&
       estaMatriculadoEnFecha(m, fechaRef) &&
       !estaInactivoEnFecha(m, fechaRef) &&
@@ -2272,6 +2222,7 @@ function renderDashboard() {
     return base > 0 ? Math.round((pVal / base) * 100) : 0;
   });
 
+  // Donut y fracción solo en vista mensual (Todas las semanas del periodo)
   const aplicaDiagramaFraccionT1 = esVistaMensual;
 
   const sumaHabilitadosPeriodo = serieHabilitados.reduce((acc, v) => acc + (Number(v) || 0), 0);
@@ -2286,12 +2237,14 @@ function renderDashboard() {
   const sumaBaseObraMes = detallesFechasObraMes.reduce((acc, d) => acc + d.baseObraFecha, 0);
   const sumaPresentesPropiosMes = detallesFechasObraMes.reduce((acc, d) => acc + d.presentesPropios, 0);
 
+  // Numerador propio: solo hermanos propios presentes, sin inflar por Van ni apoyo de congregación
   const numeradorEfectivoPropio = esModoMesObraEspecifica
-    ? Math.max(0, (detallesFechasObraMes.length > 0 ? sumaPresentesPropiosMes : presEfectivos) - noSalieronPropiosEnObra)
+    ? Math.max(0, (detallesFechasObraMes.length > 0 ? sumaPresentesPropiosMes : presEfectivos) - noSalieronEnSeleccion)
     : salidosEfectivosBase;
 
   const numeradorT1 = numeradorEfectivoPropio;
 
+  // Denominador fijo propio de la obra/periodo (nunca modificado por Van o apoyos)
   const denominadorBase = (fecha !== "TODAS")
     ? (habSemanaActual || activos || numeradorT1)
     : (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : (activos || numeradorT1));
@@ -2317,8 +2270,8 @@ function renderDashboard() {
       ringEl.setAttribute("stroke-dasharray", circunferencia.toFixed(2));
       ringEl.setAttribute("stroke-dashoffset", offset.toFixed(2));
     }
-    setTextoSeguro("kpi-pct-om", `${pctClamped}%`);
-    setTextoSeguro("kpi-frac-om", `${numeradorT1}/${denominadorT1}`);
+    document.getElementById("kpi-pct-om").textContent = `${pctClamped}%`;
+    document.getElementById("kpi-frac-om").textContent = `${numeradorT1}/${denominadorT1}`;
   };
 
   if (esVistaMensual && t1StdEl && t1FootStdEl && t1ObraMesEl) {
@@ -2327,7 +2280,7 @@ function renderDashboard() {
     t1ObraMesEl.classList.remove("hidden");
     t1ObraMesEl.classList.add("flex");
 
-    setTextoSeguro("kpi-presentes-om", numeradorT1);
+    document.getElementById("kpi-presentes-om").textContent = numeradorEfectivoPropio;
 
     const flechaStd = document.getElementById("flecha-asistencia");
     const flechaOm = document.getElementById("flecha-asistencia-om");
@@ -2337,55 +2290,53 @@ function renderDashboard() {
     }
 
     pintarAnilloT1(pctDiagramaT1);
-
-    setTextoSeguro("kpi-just-om", just);
-    setTextoSeguro("kpi-injust-om", inj);
-
-    const noSalWrapEl = document.getElementById("kpi-nosal-om-wrap");
-    const noSalNumEl = document.getElementById("kpi-nosal-om");
-    if (noSalWrapEl && noSalNumEl) {
-      if (esModoMesTotalAdalpe && noSalieronEnSeleccion > 0) {
-        noSalNumEl.textContent = String(noSalieronEnSeleccion);
-        noSalWrapEl.classList.remove("hidden");
-      } else {
-        noSalNumEl.textContent = "0";
-        noSalWrapEl.classList.add("hidden");
-      }
-    }
+    document.getElementById("kpi-just-om").textContent = just;
+    document.getElementById("kpi-injust-om").textContent = inj;
+    document.getElementById("kpi-visitas-om").textContent = vis;
 
     const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
     if (apoyoOmWrap) {
-      const lineasOm = [
-        `<span class="font-bold text-sky-700">Visitas: <b id="kpi-visitas-om">${vis}</b></span>`
-      ];
-
+      const lineasOm = [];
       if (esModoMesObraEspecifica) {
         const detallesObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap, fechasKpi);
-        const congItems = detallesObraMes.filter(i => i.tipo !== "van_negativo");
         const vanItems = detallesObraMes.filter(i => i.tipo === "van_negativo");
-        const totalCong = congItems.reduce((s, i) => s + i.cant, 0);
+        const congItems = detallesObraMes.filter(i => i.tipo !== "van_negativo");
         const totalVan = vanItems.reduce((s, i) => s + i.cant, 0);
+        const totalCong = congItems.reduce((s, i) => s + i.cant, 0);
 
-        if (totalCong > 0) {
-          lineasOm.push(`<span class="font-bold text-emerald-800">+ ${totalCong} congregación</span>`);
+        if (totalVan > 0 || totalCong > 0) {
+          const parts = [];
+          if (totalVan > 0) parts.push(`<span class="text-red-700 font-extrabold">- ${totalVan}</span> <span class="font-bold text-slate-900">Van Misionera</span>`);
+          if (totalCong > 0) parts.push(`<span class="text-emerald-700 font-extrabold">+ ${totalCong}</span> <span class="font-bold text-slate-900">congregación</span>`);
+          lineasOm.push(`<div class="whitespace-nowrap">${parts.join(" · ")}</div>`);
         }
-        if (totalVan > 0) {
-          lineasOm.push(`<span class="font-bold text-red-700">- ${totalVan} Van Misionera</span>`);
+        if (noSalieronEnSeleccion > 0) {
+          lineasOm.push(`<div class="whitespace-nowrap text-[11px] font-bold text-amber-800">No salieron: ${noSalieronEnSeleccion}</div>`);
         }
-        if (noSalieronPropiosEnObra > 0) {
-          lineasOm.push(`<span class="font-bold text-amber-800">No salieron: ${noSalieronPropiosEnObra}</span>`);
-        }
-        apoyoOmWrap.title = detallesObraMes.map(i => i.texto).join(" | ") || `No salieron: ${noSalieronPropiosEnObra}`;
-      } else if (esModoMesTotalAdalpe && resumenApoyoAdalpe.lineas.length > 0) {
-        apoyoOmWrap.title = resumenApoyoAdalpe.lineas.join(" • ");
+        apoyoOmWrap.title = detallesObraMes.map(i => i.texto).join(" | ") || `No salieron: ${noSalieronEnSeleccion}`;
       } else {
-        apoyoOmWrap.title = "";
+        if (resumenCompactoAdalpe.length > 0) {
+          lineasOm.push(`<div class="whitespace-nowrap font-bold text-teal-900">${resumenCompactoAdalpe.join(" · ")}</div>`);
+        }
+        if (noSalieronEnSeleccion > 0) {
+          lineasOm.push(`<div class="whitespace-nowrap text-[11px] font-bold text-amber-800">No salieron: ${noSalieronEnSeleccion}</div>`);
+        }
+        apoyoOmWrap.title = tooltipDetalleAdalpe;
       }
 
-      apoyoOmWrap.innerHTML = lineasOm.join("");
-      apoyoOmWrap.classList.remove("hidden");
+      if (lineasOm.length > 0) {
+        apoyoOmWrap.innerHTML = lineasOm.join("");
+        apoyoOmWrap.classList.remove("hidden");
+        apoyoOmWrap.classList.add("flex");
+      } else {
+        apoyoOmWrap.innerHTML = "";
+        apoyoOmWrap.title = "";
+        apoyoOmWrap.classList.add("hidden");
+        apoyoOmWrap.classList.remove("flex");
+      }
     }
   } else {
+    // Vista de fecha específica (con una obra o todas): sin donut ni porcentaje
     if (t1ObraMesEl) {
       t1ObraMesEl.classList.add("hidden");
       t1ObraMesEl.classList.remove("flex");
@@ -2400,7 +2351,7 @@ function renderDashboard() {
     }
   }
 
-  setTextoSeguro("kpi-presentes", salidosEfectivosBase);
+  document.getElementById("kpi-presentes").textContent = salidosEfectivosBase;
   const pctEl = document.getElementById("kpi-pct-asistencia");
   if (pctEl) {
     if (aplicaDiagramaFraccionT1) {
@@ -2412,34 +2363,31 @@ function renderDashboard() {
     }
   }
 
-  setTextoSeguro("kpi-evangelizados", totEvang);
-  setTextoSeguro("kpi-tratados", totTrat);
-  setTextoSeguro("kpi-just", just);
-  setTextoSeguro("kpi-injust", inj);
-  setTextoSeguro("kpi-visitas", vis);
-  setTextoSeguro("kpi-activos", activos);
-  setTextoSeguro("kpi-prom-evang-presente", promEvangPorPresente);
-  setTextoSeguro("kpi-prom-tratados-evang", promTratadosPorHermano);
-  setTextoSeguro("kpi-en-curso-periodo", cursoMetrics.totalHermanos);
-  setTextoSeguro("kpi-prom-semanas-curso", cursoMetrics.promSemanas);
+  document.getElementById("kpi-evangelizados").textContent = totEvang;
+  document.getElementById("kpi-tratados").textContent = totTrat;
+  document.getElementById("kpi-just").textContent = just;
+  document.getElementById("kpi-injust").textContent = inj;
+  document.getElementById("kpi-visitas").textContent = vis;
+  document.getElementById("kpi-activos").textContent = activos;
+
+  const elPromEvPres = document.getElementById("kpi-prom-evang-presente");
+  const elPromTrEv = document.getElementById("kpi-prom-tratados-evang");
+  if (elPromEvPres) elPromEvPres.textContent = promEvangPorPresente;
+  if (elPromTrEv) elPromTrEv.textContent = promTratadosPorHermano;
+
+  const elCursoPer = document.getElementById("kpi-en-curso-periodo");
+  const elPromSem = document.getElementById("kpi-prom-semanas-curso");
+  if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
+  if (elPromSem) elPromSem.textContent = cursoMetrics.promSemanas;
 
   const idxGrafica = idxObjetivo >= 0 ? idxObjetivo : (claves.length - 1);
   actualizarTextoLineaEstado("linea-estado-hermanos", seriePres, "presentes", idxGrafica, serieTieneVan);
   actualizarTextoLineaEstado("linea-estado-evang", serieEv, "evangelizados", idxGrafica, serieTieneVan);
   actualizarTextoLineaEstado("linea-estado-tratados", serieTr, "tratados", idxGrafica, serieTieneVan);
 
-  chartVarHermanos = crearGraficoHermanosConApoyo(
-    "chart-var-hermanos",
-    chartVarHermanos,
-    seriePres,
-    serieVan,
-    serieCong,
-    labels,
-    false,
-    serieCongDet
-  );
-  chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan, false);
-  chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieTieneVan, false);
+  chartVarHermanos = crearGraficoHermanosConApoyo("chart-var-hermanos", chartVarHermanos, seriePres, serieVan, serieCong, labels);
+  chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan);
+  chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieTieneVan);
 
   const esTotalAdalpe = (obra === "TODAS");
   const serieBulletPresentes = esTotalAdalpe
@@ -2449,7 +2397,7 @@ function renderDashboard() {
   const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
   const sumaBulletPeriodo = serieBulletPresentes.reduce((acc, v) => acc + (Number(v) || 0), 0);
 
-  const presBulletCalc = esVistaPuntual
+  presBullet = esVistaPuntual
     ? (serieBulletPresentes[idxObjetivo] || 0)
     : (esTotalAdalpe
       ? (sumaBulletPeriodo > 0 ? sumaBulletPeriodo : totalHermanosEnCampo)
@@ -2457,21 +2405,21 @@ function renderDashboard() {
         ? Math.round(serieBulletPresentes.reduce((a, b) => a + b, 0) / serieBulletPresentes.length)
         : presEfectivos));
 
-  const habBulletCalc = esVistaPuntual
+  habBullet = esVistaPuntual
     ? (serieHabilitados[idxObjetivo] || activos || totalReg)
     : (esTotalAdalpe
-      ? (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : Math.max(presBulletCalc, activos || totalReg))
+      ? (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : Math.max(presBullet, activos || totalReg))
       : (serieHabilitados.length > 0
         ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
         : (activos || totalReg)));
 
-  const pctBulletCalc = habBulletCalc > 0 ? Math.round((presBulletCalc / habBulletCalc) * 100) : pct;
+  pctBullet = habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct;
 
-  const detalleBulletCalc = esVistaPuntual
-    ? `${presBulletCalc} de ${habBulletCalc} habilitados`
+  detalleBullet = esVistaPuntual
+    ? `${presBullet} de ${habBullet} habilitados`
     : (esTotalAdalpe
-      ? `Total: ${presBulletCalc} de ${habBulletCalc} hab.`
-      : `Prom: ${presBulletCalc} de ${habBulletCalc} hab.`);
+      ? `Total: ${presBullet} de ${habBullet} hab.`
+      : `Prom: ${presBullet} de ${habBullet} hab.`);
 
   const mesLabelTxt = mes === "TODOS" ? "Todo el Año 2026" : mes;
   const obraLabelTxt = obra === "TODAS" ? "Total ADALPE" : obra;
@@ -2489,416 +2437,118 @@ function renderDashboard() {
     serieEv: [...serieEv],
     serieTr: [...serieTr],
     seriePctEfectiva: [...seriePctEfectiva],
-    presBullet: presBulletCalc,
-    habBullet: habBulletCalc,
-    pctBullet: pctBulletCalc,
-    detalleBullet: detalleBulletCalc
+    presBullet,
+    habBullet,
+    pctBullet,
+    detalleBullet
   });
 
   const donaEmpty = document.getElementById("dona-empty-msg");
-  const canvasDona = document.getElementById("chart-dona");
-  if (chartDona) {
-    chartDona.destroy();
-    chartDona = null;
-  }
-  if (canvasDona && (presBulletCalc > 0 || habBulletCalc > 0 || just > 0 || inj > 0 || vis > 0)) {
+  if (chartDona) chartDona.destroy();
+  if (presBullet > 0 || habBullet > 0 || just > 0 || inj > 0 || vis > 0) {
     if (donaEmpty) donaEmpty.classList.add("hidden");
-    chartDona = crearBulletAsistenciaEfectiva("chart-dona", null, presBulletCalc, habBulletCalc, pctBulletCalc, detalleBulletCalc);
+    chartDona = crearBulletAsistenciaEfectiva("chart-dona", null, presBullet, habBullet, pctBullet, detalleBullet);
   } else if (donaEmpty) {
     donaEmpty.classList.remove("hidden");
   }
 
-  const canvasAsis = document.getElementById("chart-asistencia");
-  if (chartAsis) {
-    chartAsis.destroy();
-    chartAsis = null;
-  }
-
-  if (canvasAsis) {
-    const valoresBarrasAsisPlugin = {
-      id: "valoresBarrasAsisPlugin",
-      afterDatasetsDraw(chart) {
-        const { ctx } = chart;
-        const metaPres = chart.getDatasetMeta(1);
-        if (!metaPres || !metaPres.data) return;
-        ctx.save();
-        ctx.font = "bold 10px sans-serif";
-        ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        metaPres.data.forEach((bar, idx) => {
-          const val = seriePres[idx] || 0;
-          if (val > 0 && bar && bar.height >= 16 && !Number.isNaN(bar.x) && !Number.isNaN(bar.base) && !Number.isNaN(bar.y)) {
-            const yMid = (bar.base + bar.y) / 2;
-            ctx.fillText(String(val), bar.x, yMid);
-          }
-        });
-        ctx.restore();
-      }
-    };
-
-    chartAsis = new Chart(canvasAsis, {
-      type: "bar",
-      data: {
-        labels,
-        datasets: [
-          {
-            type: "line",
-            label: "% Efectiva",
-            data: seriePctEfectiva,
-            borderColor: "#0f172a",
-            backgroundColor: "#0f172a",
-            borderWidth: 2,
-            pointRadius: 3.5,
-            pointHoverRadius: 5,
-            tension: 0.2,
-            yAxisID: "y1",
-            order: 0
-          },
-          {
-            type: "bar",
-            label: "Presentes",
-            data: seriePres,
-            backgroundColor: "#16a34a",
-            borderRadius: 4,
-            yAxisID: "y",
-            order: 1
-          },
-          {
-            type: "bar",
-            label: "Justif.",
-            data: serieJust,
-            backgroundColor: "#f59e0b",
-            borderRadius: 4,
-            yAxisID: "y",
-            order: 2
-          },
-          {
-            type: "bar",
-            label: "Injust.",
-            data: serieInj,
-            backgroundColor: "#dc2626",
-            borderRadius: 4,
-            yAxisID: "y",
-            order: 3
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: {
-            stacked: true,
-            grid: { display: false },
-            ticks: { font: { size: 10, weight: "600" }, color: "#475569" }
-          },
-          y: {
-            stacked: true,
-            beginAtZero: true,
-            position: "left",
-            grid: { color: "rgba(148, 163, 184, 0.16)" },
-            ticks: { precision: 0, font: { size: 10 }, color: "#475569" }
-          },
-          y1: {
-            beginAtZero: true,
-            min: 0,
-            max: 100,
-            position: "right",
-            grid: { drawOnChartArea: false },
-            ticks: {
-              font: { size: 10, weight: "600" },
-              color: "#0f172a",
-              callback: (v) => `${v}%`
-            }
-          }
-        },
-        plugins: {
-          legend: {
-            display: true,
-            position: "bottom",
-            labels: {
-              boxWidth: 10,
-              boxHeight: 10,
-              padding: 10,
-              font: { size: 10, weight: "600" }
-            }
-          },
-          tooltip: {
-            backgroundColor: "#0f172a",
-            padding: 10,
-            callbacks: {
-              label: (ctx) => ctx.dataset.yAxisID === "y1"
-                ? `${ctx.dataset.label}: ${ctx.parsed.y}%`
-                : `${ctx.dataset.label}: ${ctx.parsed.y}`
-            }
-          }
-        }
-      },
-      plugins: [valoresBarrasAsisPlugin]
-    });
-  }
-
-  chartEvang = crearGraficoTratadosBarrasYEvangLinea("chart-evangelismo", chartEvang, labels, serieTr, serieEv, false);
-  renderizarGraficosCongregacionesVsCentral();
-}
-
-function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieLinea, labelsArr, seriesCong4, lineaCentralDiaArr, colorLineaHex, areaLineaRgba, esPopup = false) {
-  if (instanceRef) instanceRef.destroy();
-  const canvasEl = document.getElementById(canvasId);
-  if (!canvasEl) return null;
-
-  const safeLabels = Array.isArray(labelsArr) ? labelsArr : [];
-  const safeCentralDia = Array.isArray(lineaCentralDiaArr) ? lineaCentralDiaArr.map(v => Number(v) || 0) : [];
-
-  const congDefs = [
-    { key: "NA", label: "NA", color: "#0284c7" },
-    { key: "LH", label: "LH", color: "#059669" },
-    { key: "SJL", label: "SJL", color: "#d97706" },
-    { key: "Belaunde", label: "Belaunde", color: "#ea580c" }
-  ];
-
-  const safeCongSeries = congDefs.map(def => {
-    const arr = Array.isArray(seriesCong4?.[def.key]) ? seriesCong4[def.key].map(v => Number(v) || 0) : safeLabels.map(() => 0);
-    return { ...def, data: arr };
-  });
-
-  const totalesApilados = safeLabels.map((_, idx) =>
-    safeCongSeries.reduce((sum, s) => sum + (s.data[idx] || 0), 0)
-  );
-
-  const esEscritorio = !window.matchMedia || window.matchMedia("(min-width: 768px)").matches;
-  const fontEtiqueta = esEscritorio ? (esPopup ? "700 12px sans-serif" : "700 11px sans-serif") : "700 10px sans-serif";
-  const fontTick = esEscritorio ? (esPopup ? 12 : 11) : 10;
-  const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 10;
-
-  const suggestedMax = calcularTechoEjeY([...totalesApilados, ...safeCentralDia], esPopup);
-  const stepSizeY = obtenerStepEjeY(suggestedMax);
-
-  const etiquetasEjecutivasPlugin = {
-    id: "etiquetasCongVsCentral_" + canvasId,
+  const valoresBarrasAsisPlugin = {
+    id: "valoresBarrasAsisPlugin",
     afterDatasetsDraw(chart) {
       const { ctx } = chart;
-      const numCong = safeCongSeries.length;
-      const metaCentral = chart.getDatasetMeta(numCong);
-
+      const metaPres = chart.getDatasetMeta(1);
+      if (!metaPres || !metaPres.data) return;
       ctx.save();
-      ctx.font = fontEtiqueta;
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
-
-      if (numCong > 0) {
-        const metaTopBar = chart.getDatasetMeta(numCong - 1);
-        if (metaTopBar && metaTopBar.data) {
-          metaTopBar.data.forEach((bar, idx) => {
-            const totBar = totalesApilados[idx] || 0;
-            if (totBar > 0 && bar && !Number.isNaN(bar.x) && !Number.isNaN(bar.y)) {
-              ctx.fillStyle = "#334155";
-              ctx.textBaseline = "bottom";
-              ctx.fillText(String(totBar), bar.x, bar.y - 4);
-            }
-          });
+      ctx.textBaseline = "middle";
+      metaPres.data.forEach((bar, idx) => {
+        const val = seriePres[idx] || 0;
+        if (val > 0 && bar.height >= 16) {
+          const yMid = (bar.base + bar.y) / 2;
+          ctx.fillText(String(val), bar.x, yMid);
         }
-      }
-
-      if (metaCentral && metaCentral.data) {
-        metaCentral.data.forEach((pt, idx) => {
-          const valC = safeCentralDia[idx] || 0;
-          if (pt && !Number.isNaN(pt.x) && !Number.isNaN(pt.y)) {
-            ctx.fillStyle = colorLineaHex;
-            ctx.textBaseline = "bottom";
-            ctx.fillText(`Central: ${valC}`, pt.x, pt.y - 7);
-          }
-        });
-      }
-
+      });
       ctx.restore();
     }
   };
 
-  const datasets = [
-    ...safeCongSeries.map((s, idx) => ({
-      type: "bar",
-      label: s.label,
-      data: s.data,
-      backgroundColor: s.color,
-      borderWidth: 0,
-      borderRadius: idx === safeCongSeries.length - 1 ? { topLeft: 5, topRight: 5 } : 0,
-      maxBarThickness: 38,
-      order: 2
-    })),
-    {
-      type: "line",
-      label: tituloSerieLinea,
-      data: safeCentralDia,
-      borderColor: colorLineaHex,
-      backgroundColor: areaLineaRgba,
-      fill: false,
-      tension: 0.25,
-      borderWidth: 2.5,
-      pointRadius: 4,
-      pointHoverRadius: 6,
-      pointBackgroundColor: colorLineaHex,
-      pointBorderColor: "#ffffff",
-      pointBorderWidth: 1.5,
-      order: 0
-    }
-  ];
-
-  return new Chart(canvasEl, {
+  if (chartAsis) chartAsis.destroy();
+  chartAsis = new Chart(document.getElementById("chart-asistencia"), {
     type: "bar",
     data: {
-      labels: safeLabels,
-      datasets
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: {
-        padding: { top: 18, right: 12, left: 4, bottom: 2 }
-      },
-      scales: {
-        x: {
-          stacked: true,
-          grid: { display: false },
-          border: { display: false },
-          ticks: { font: { size: fontTick, weight: "600" }, color: "#475569" }
-        },
-        y: {
-          stacked: true,
-          beginAtZero: true,
-          suggestedMax,
-          border: { display: false },
-          grid: { color: "rgba(148, 163, 184, 0.14)" },
-          ticks: { stepSize: stepSizeY, precision: 0, font: { size: fontTick, weight: "600" }, color: "#64748b" }
-        }
-      },
-      plugins: {
-        legend: {
-          display: true,
-          position: "bottom",
-          labels: {
-            usePointStyle: true,
-            boxWidth: 10,
-            boxHeight: 10,
-            padding: 12,
-            font: { size: fontLegend, weight: "600" },
-            color: "#334155"
-          }
-        },
-        tooltip: {
-          backgroundColor: "#0f172a",
-          padding: 10,
-          titleFont: { size: fontTick + 1 },
-          bodyFont: { size: fontTick },
-          callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}`
-          }
-        }
-      }
-    },
-    plugins: [etiquetasEjecutivasPlugin]
-  });
-}
-
-function crearGraficoTratadosBarrasYEvangLinea(canvasId, instanceRef, labelsArr, serieTrArr, serieEvArr, esPopup = false) {
-  if (instanceRef) instanceRef.destroy();
-  const canvasEl = document.getElementById(canvasId);
-  if (!canvasEl) return null;
-
-  const safeTr = Array.isArray(serieTrArr) ? serieTrArr.map(v => Number(v) || 0) : [];
-  const safeEv = Array.isArray(serieEvArr) ? serieEvArr.map(v => Number(v) || 0) : [];
-  const maxTr = calcularTechoEjeY([...safeTr, ...safeEv], esPopup);
-  const stepSizeY = obtenerStepEjeY(maxTr);
-
-  const esEscritorio = !window.matchMedia || window.matchMedia("(min-width: 768px)").matches;
-  const fontEtiqueta = esEscritorio ? (esPopup ? "bold 12px sans-serif" : "bold 11px sans-serif") : "bold 10px sans-serif";
-  const fontTick = esEscritorio ? (esPopup ? 12 : 11) : 10;
-  const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 10;
-
-  const etiquetasMixtasPlugin = {
-    id: "etiquetasTratadosYEvang_" + canvasId,
-    afterDatasetsDraw(chart) {
-      const { ctx } = chart;
-      const metaTr = chart.getDatasetMeta(0);
-      const metaEv = chart.getDatasetMeta(1);
-
-      ctx.save();
-      ctx.font = fontEtiqueta;
-      ctx.textAlign = "center";
-
-      if (metaTr && metaTr.data) {
-        metaTr.data.forEach((bar, idx) => {
-          const val = safeTr[idx] || 0;
-          if (bar && !Number.isNaN(bar.x) && !Number.isNaN(bar.y)) {
-            ctx.fillStyle = "#c2410c";
-            ctx.textBaseline = "bottom";
-            ctx.fillText(String(val), bar.x, bar.y - 4);
-          }
-        });
-      }
-
-      if (metaEv && metaEv.data) {
-        metaEv.data.forEach((pt, idx) => {
-          const val = safeEv[idx] || 0;
-          if (pt && !Number.isNaN(pt.x) && !Number.isNaN(pt.y)) {
-            ctx.fillStyle = "#1d4ed8";
-            ctx.textBaseline = "bottom";
-            ctx.fillText(String(val), pt.x, pt.y - 7);
-          }
-        });
-      }
-
-      ctx.restore();
-    }
-  };
-
-  return new Chart(canvasEl, {
-    type: "bar",
-    data: {
-      labels: labelsArr || [],
+      labels,
       datasets: [
         {
+          type: "line",
+          label: "% Efectiva",
+          data: seriePctEfectiva,
+          borderColor: "#0f172a",
+          backgroundColor: "#0f172a",
+          borderWidth: 2,
+          pointRadius: 3.5,
+          pointHoverRadius: 5,
+          tension: 0.2,
+          yAxisID: "y1",
+          order: 0
+        },
+        {
           type: "bar",
-          label: "Tratados",
-          data: safeTr,
-          backgroundColor: "#f97316",
-          borderRadius: 5,
+          label: "Presentes",
+          data: seriePres,
+          backgroundColor: "#16a34a",
+          borderRadius: 4,
+          yAxisID: "y",
+          order: 1
+        },
+        {
+          type: "bar",
+          label: "Justif.",
+          data: serieJust,
+          backgroundColor: "#f59e0b",
+          borderRadius: 4,
+          yAxisID: "y",
           order: 2
         },
         {
-          type: "line",
-          label: "Evangelizados",
-          data: safeEv,
-          borderColor: "#2563eb",
-          backgroundColor: "rgba(37, 99, 235, 0.14)",
-          fill: false,
-          tension: 0.25,
-          borderWidth: 2.5,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          pointBackgroundColor: "#2563eb",
-          pointBorderColor: "#ffffff",
-          pointBorderWidth: 1.5,
-          order: 0
+          type: "bar",
+          label: "Injust.",
+          data: serieInj,
+          backgroundColor: "#dc2626",
+          borderRadius: 4,
+          yAxisID: "y",
+          order: 3
         }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      layout: {
-        padding: { top: 20, right: 12, left: 4 }
-      },
       scales: {
         x: {
+          stacked: true,
           grid: { display: false },
-          ticks: { font: { size: fontTick, weight: "600" }, color: "#475569" }
+          ticks: { font: { size: 10, weight: "600" }, color: "#475569" }
         },
         y: {
+          stacked: true,
           beginAtZero: true,
-          suggestedMax: maxTr,
+          position: "left",
           grid: { color: "rgba(148, 163, 184, 0.16)" },
-          ticks: { stepSize: stepSizeY, precision: 0, font: { size: fontTick, weight: "600" }, color: "#475569" }
+          ticks: { precision: 0, font: { size: 10 }, color: "#475569" }
+        },
+        y1: {
+          beginAtZero: true,
+          min: 0,
+          max: 100,
+          position: "right",
+          grid: { drawOnChartArea: false },
+          ticks: {
+            font: { size: 10, weight: "600" },
+            color: "#0f172a",
+            callback: (v) => `${v}%`
+          }
         }
       },
       plugins: {
@@ -2906,163 +2556,28 @@ function crearGraficoTratadosBarrasYEvangLinea(canvasId, instanceRef, labelsArr,
           display: true,
           position: "bottom",
           labels: {
-            usePointStyle: true,
             boxWidth: 10,
             boxHeight: 10,
             padding: 10,
-            font: { size: fontLegend, weight: "600" }
+            font: { size: 10, weight: "600" }
           }
         },
         tooltip: {
           backgroundColor: "#0f172a",
           padding: 10,
-          titleFont: { size: fontTick + 1 },
-          bodyFont: { size: fontTick },
           callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}`
+            label: (ctx) => ctx.dataset.yAxisID === "y1"
+              ? `${ctx.dataset.label}: ${ctx.parsed.y}%`
+              : `${ctx.dataset.label}: ${ctx.parsed.y}`
           }
         }
       }
     },
-    plugins: [etiquetasMixtasPlugin]
-  });
-}
-
-function obtenerDatosCongregacionesVsCentral() {
-  const mes = document.getElementById("filtro-mes")?.value || "TODOS";
-  const groupKey = mes === "TODOS" ? "MES" : "FECHA";
-
-  const registrosMes = (DB.evangelismo || []).filter(r => {
-    const m = mesClave(r.Anio_Mes, r.Fecha);
-    if (mes !== "TODOS" && m !== mes) return false;
-    return true;
+    plugins: [valoresBarrasAsisPlugin]
   });
 
-  const claves = [...new Set(
-    registrosMes
-      .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha))
-      .filter(Boolean)
-  )].sort();
-
-  const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
-
-  const congMap = [
-    { key: "NA", obra: "Nuevo Amanecer" },
-    { key: "LH", obra: "Los Heraldos" },
-    { key: "SJL", obra: "SJL" },
-    { key: "Belaunde", obra: "Belaunde" }
-  ];
-
-  const evCong = { NA: [], LH: [], SJL: [], Belaunde: [] };
-  const trCong = { NA: [], LH: [], SJL: [], Belaunde: [] };
-  const evCentralDia = [];
-  const trCentralDia = [];
-
-  claves.forEach(c => {
-    const regsClave = registrosMes.filter(r =>
-      (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === c
-    );
-
-    congMap.forEach(item => {
-      const evVal = regsClave
-        .filter(r => normalizarObraTexto(r.Obra) === item.obra)
-        .reduce((sum, r) => sum + (Number(r.Evangelizados) || 0), 0);
-      const trVal = regsClave
-        .filter(r => normalizarObraTexto(r.Obra) === item.obra)
-        .reduce((sum, r) => sum + (Number(r.Tratados_Entregados) || 0), 0);
-
-      evCong[item.key].push(evVal);
-      trCong[item.key].push(trVal);
-    });
-
-    const evLO = regsClave
-      .filter(r => normalizarObraTexto(r.Obra) === "Los Olivos")
-      .reduce((sum, r) => sum + (Number(r.Evangelizados) || 0), 0);
-    const trLO = regsClave
-      .filter(r => normalizarObraTexto(r.Obra) === "Los Olivos")
-      .reduce((sum, r) => sum + (Number(r.Tratados_Entregados) || 0), 0);
-
-    evCentralDia.push(evLO);
-    trCentralDia.push(trLO);
-  });
-
-  const etiquetaLineaCentral = mes === "TODOS" ? "Central (del periodo)" : "Central (del día)";
-  const subtituloTxt = mes === "TODOS"
-    ? "Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del periodo) • Todo el Año"
-    : `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del día) • Mes ${mes}`;
-
-  return {
-    labels,
-    evCong,
-    trCong,
-    evCentralDia,
-    trCentralDia,
-    etiquetaLineaCentral,
-    subtituloTxt
-  };
-}
-
-function renderizarGraficosCongregacionesVsCentral() {
-  const {
-    labels,
-    evCong,
-    trCong,
-    evCentralDia,
-    trCentralDia,
-    etiquetaLineaCentral,
-    subtituloTxt
-  } = obtenerDatosCongregacionesVsCentral();
-
-  sincronizarEstadoGraficosWeb({
-    congregaciones: {
-      labels: [...labels],
-      evCong: {
-        NA: [...evCong.NA],
-        LH: [...evCong.LH],
-        SJL: [...evCong.SJL],
-        Belaunde: [...evCong.Belaunde]
-      },
-      trCong: {
-        NA: [...trCong.NA],
-        LH: [...trCong.LH],
-        SJL: [...trCong.SJL],
-        Belaunde: [...trCong.Belaunde]
-      },
-      evCentralDia: [...evCentralDia],
-      trCentralDia: [...trCentralDia],
-      etiquetaLineaCentral,
-      subtituloTxt
-    }
-  });
-
-  const subEv = document.getElementById("subtitulo-evang-mes-cong");
-  const subTr = document.getElementById("subtitulo-tratados-mes-cong");
-  if (subEv) subEv.textContent = subtituloTxt;
-  if (subTr) subTr.textContent = subtituloTxt;
-
-  chartEvangMesCong = crearGraficoCongregacionesVsCentral(
-    "chart-evang-mes-cong",
-    chartEvangMesCong,
-    etiquetaLineaCentral,
-    labels,
-    evCong,
-    evCentralDia,
-    "#2563eb",
-    "rgba(37, 99, 235, 0.14)",
-    false
-  );
-
-  chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
-    "chart-tratados-mes-cong",
-    chartTratadosMesCong,
-    etiquetaLineaCentral,
-    labels,
-    trCong,
-    trCentralDia,
-    "#ea580c",
-    "rgba(234, 88, 12, 0.14)",
-    false
-  );
+  chartEvang = crearGraficoTratadosBarrasYEvangLinea("chart-evangelismo", chartEvang, labels, serieTr, serieEv, false);
+  renderizarGraficosCongregacionesVsCentral();
 }
 
 /* =========================================================
