@@ -2026,8 +2026,9 @@ function renderDashboard() {
 
   const vis = fechasKpi.reduce((acc, fIso) => acc + obtenerVisitasPorObraYFecha(fIso, obra), 0);
 
-  const totalReg = presEfectivos + just + inj;
-  const pct = totalReg > 0 ? Math.round((presEfectivos / totalReg) * 100) : 0;
+  const presentesBrutosBase = obra === "TODAS" ? totalHermanosEnCampo : presEfectivos;
+  const totalReg = presentesBrutosBase + just + inj;
+  const pct = totalReg > 0 ? Math.round((presentesBrutosBase / totalReg) * 100) : 0;
 
   const totEvang = evangKpi.reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
   const totTrat = evangKpi.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
@@ -2238,14 +2239,17 @@ function renderDashboard() {
     : salidosEfectivosBase;
 
   const numeradorT1 = numeradorEfectivoPropio;
+  const totalBaseRegistrosAdalpe = presentesBrutosBase + just + inj;
 
   const denominadorBase = (fecha !== "TODAS")
     ? (habSemanaActual || activos || numeradorT1)
     : (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : (activos || numeradorT1));
 
-  const denominadorT1 = esModoMesObraEspecifica
-    ? (sumaBaseObraMes > 0 ? sumaBaseObraMes : (denominadorBase > 0 ? denominadorBase : Math.max(numeradorT1, totalReg)))
-    : Math.max(numeradorT1, denominadorBase);
+  const denominadorT1 = esModoMesTotalAdalpe
+    ? (totalBaseRegistrosAdalpe > 0 ? totalBaseRegistrosAdalpe : Math.max(numeradorT1, denominadorBase))
+    : (esModoMesObraEspecifica
+      ? (sumaBaseObraMes > 0 ? sumaBaseObraMes : (denominadorBase > 0 ? denominadorBase : Math.max(numeradorT1, totalReg)))
+      : Math.max(numeradorT1, denominadorBase));
 
   const pctDiagramaT1 = denominadorT1 > 0
     ? Math.min(100, Math.round((numeradorT1 / denominadorT1) * 100))
@@ -2325,6 +2329,8 @@ function renderDashboard() {
           lineasOm.push(`<span class="font-bold text-amber-800">No salieron: ${noSalieronPropiosEnObra}</span>`);
         }
         apoyoOmWrap.title = detallesObraMes.map(i => i.texto).join(" | ") || `No salieron: ${noSalieronPropiosEnObra}`;
+      } else if (esModoMesTotalAdalpe && resumenApoyoAdalpe.lineas.length > 0) {
+        apoyoOmWrap.title = resumenApoyoAdalpe.lineas.join(" • ");
       } else {
         apoyoOmWrap.title = "";
       }
