@@ -2635,6 +2635,9 @@ function renderResumenSemanal(fechaElegida) {
     !estaBloqueadoEnFecha(m, fechaTarget)
   ).length;
   const presentes = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 1);
+  const noSalieronTotal = presentes.filter(r => detectarNoSalioEnRegistro(r)).length;
+  const salieronTotal = Math.max(0, presentes.length - noSalieronTotal);
+
   const just = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
   const injMarcadas = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
 
@@ -2648,12 +2651,15 @@ function renderResumenSemanal(fechaElegida) {
   const detalleObras = OBRAS.map(obraCanon => {
     const enSede = presentes.filter(r => obtenerSedeAsistenciaNormalizada(r) === obraCanon);
     const totalSede = enSede.length;
+    const noSalieronSede = enSede.filter(r => detectarNoSalioEnRegistro(r)).length;
+    const efectivosSede = Math.max(0, totalSede - noSalieronSede);
+    const salieronSede = enSede.filter(r => !detectarNoSalioEnRegistro(r));
 
     let propios = 0;
     let deOtraCong = 0;
     let enVanObra = 0;
 
-    enSede.forEach(r => {
+    salieronSede.forEach(r => {
       const origen = obtenerOrigenRegistroAsis(r, matMap);
       const usaVan = esRegistroPresenteEnVan(r);
       if (usaVan) {
@@ -2665,28 +2671,31 @@ function renderResumenSemanal(fechaElegida) {
       }
     });
 
-    const tieneRefuerzo = deOtraCong > 0 || enVanObra > 0;
+    const tieneDetalleExtra = deOtraCong > 0 || enVanObra > 0 || noSalieronSede > 0;
     const etiquetaObra = obraCanon === "Los Olivos" ? "LO (Central)" : obraCanon;
 
     const partesDetalle = [];
-    if (tieneRefuerzo) {
+    if (tieneDetalleExtra) {
       partesDetalle.push(`${propios} propios`);
       if (deOtraCong > 0) partesDetalle.push(`${deOtraCong} congregación`);
       if (enVanObra > 0) partesDetalle.push(`${enVanObra} Van Misionera`);
+      if (noSalieronSede > 0) partesDetalle.push(`-${noSalieronSede} no salieron`);
     }
 
-    const lineaTxt = tieneRefuerzo
-      ? `- ${etiquetaObra}: ${totalSede} (${partesDetalle.join(" | ")})`
-      : `- ${etiquetaObra}: ${totalSede}`;
+    const lineaTxt = tieneDetalleExtra
+      ? `- ${etiquetaObra}: ${efectivosSede} (${partesDetalle.join(" | ")})`
+      : `- ${etiquetaObra}: ${efectivosSede}`;
 
     return {
       obraCanon,
       etiquetaObra,
       propios,
       totalSede,
+      noSalieronSede,
+      efectivosSede,
       deOtraCong,
       enVanObra,
-      tieneRefuerzo,
+      tieneDetalleExtra,
       partesDetalle,
       lineaTxt
     };
@@ -2708,6 +2717,7 @@ ASISTENCIA GENERAL
 
 Matriculados: ${matriculadosTotal}
 Presentes total: ${presentes.length}
+Salieron a campo: ${salieronTotal}${noSalieronTotal > 0 ? ` (no salieron ${pad2(noSalieronTotal)})` : ""}
 Faltas: ${faltasTotal} (justificadas ${pad2(just)})
 
 ASISTENCIA EFECTIVA POR OBRA:
@@ -2738,6 +2748,7 @@ Evangelizados congregaciones: ${pad2(evCong)}
     </div>
     <div class="flex justify-between"><span>Matriculados</span><b>${pad2(matriculadosTotal)}</b></div>
     <div class="flex justify-between text-emerald-700 font-bold"><span>Presentes total</span><span>${pad2(presentes.length)}</span></div>
+    ${noSalieronTotal > 0 ? `<div class="flex justify-between text-amber-800 font-semibold"><span>Salieron a campo (no salieron ${pad2(noSalieronTotal)})</span><b>${pad2(salieronTotal)}</b></div>` : ""}
     <div class="flex justify-between text-red-700 font-bold"><span>Faltas</span><span>${pad2(faltasTotal)} (justificadas ${pad2(just)})</span></div>
     <div class="border-t border-slate-200 pt-1.5 space-y-1">
       <p class="text-[11px] font-extrabold text-slate-700 uppercase">Asistencia efectiva por obra:</p>
@@ -2745,9 +2756,9 @@ Evangelizados congregaciones: ${pad2(evCong)}
         <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
           <div class="flex justify-between items-center">
             <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
-            <b>${pad2(d.totalSede)}</b>
+            <b>${pad2(d.efectivosSede)}</b>
           </div>
-          ${d.tieneRefuerzo ? `<p class="text-[10px] text-slate-500">${d.partesDetalle.join(" | ")}</p>` : ""}
+          ${d.tieneDetalleExtra ? `<p class="text-[10px] text-slate-500">${d.partesDetalle.join(" | ")}</p>` : ""}
         </div>
       `).join("")}
     </div>
