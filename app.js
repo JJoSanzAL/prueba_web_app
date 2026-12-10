@@ -2040,15 +2040,28 @@ function renderDashboard() {
   const esModoViernesTotalAdalpe = (fecha !== "TODAS" && obra === "TODAS");
   const resumenApoyoAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
 
-  const noSalieronEnSeleccion = asisKpiActivos.filter(r => {
+  const noSalieronPropios = asisKpiActivos.filter(r => {
     if (!r || parsearCodigoAsistencia(r) !== 1 || !detectarNoSalioEnRegistro(r)) return false;
-    if (obra === "TODAS") return true;
-    const origen = obtenerOrigenRegistroAsis(r, matMap);
-    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
-    return origen === obra || sedeEf === obra;
+    if (obra === "TODAS") return false;
+    return obtenerOrigenRegistroAsis(r, matMap) === obra;
   }).length;
 
-  const salidosEfectivosBase = Math.max(0, presEfectivos - noSalieronEnSeleccion);
+  const noSalieronCongregacion = asisKpiActivos.filter(r => {
+    if (!r || parsearCodigoAsistencia(r) !== 1 || !detectarNoSalioEnRegistro(r)) return false;
+    if (obra === "TODAS") return false;
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    return origen !== obra && sedeEf === obra;
+  }).length;
+
+  const noSalieronEnSeleccion = obra === "TODAS"
+    ? asisKpiActivos.filter(r => r && parsearCodigoAsistencia(r) === 1 && detectarNoSalioEnRegistro(r)).length
+    : noSalieronPropios + noSalieronCongregacion;
+
+  const salidosEfectivosBase = obra === "TODAS"
+    ? Math.max(0, presEfectivos - noSalieronEnSeleccion)
+    : Math.max(0, presEfectivos - noSalieronPropios);
+
   const totalEnCampoEfectivos = Math.max(0, totalHermanosEnCampo - noSalieronEnSeleccion);
 
   const divisorHermanos = totalEnCampoEfectivos > 0 ? totalEnCampoEfectivos : salidosEfectivosBase;
