@@ -2044,116 +2044,153 @@ function pintarVistaDetalladaTarjeta1(datosDet) {
   if (elTotalEvang) elTotalEvang.textContent = String(datosDet.totalEvangelizadores);
 }
 
-function obtenerAniosExigiblesCuotasHastaHoy() {
+function calcularDeudaCuotasExacta(mes, obra, matMap) {
+  const selectObraEl = document.getElementById("filtro-obra");
+  const textoObraSelect = selectObraEl && selectObraEl.options[selectObraEl.selectedIndex]
+    ? selectObraEl.options[selectObraEl.selectedIndex].text.toLowerCase()
+    : "";
+  const esTodasLasObras = !obra || obra === "TODAS" || obra === "TODOS" || textoObraSelect.includes("todas");
+  const obraFiltroNorm = !esTodasLasObras && typeof normalizarObraTexto === "function"
+    ? normalizarObraTexto(obra)
+    : String(obra || "").trim().toUpperCase();
+
+  const montoCuotaMes = typeof MONTO_CUOTA_MENSUAL === "number" ? MONTO_CUOTA_MENSUAL : 2;
+  const anioInicio = typeof ANIO_INICIO_CUOTAS === "number" ? ANIO_INICIO_CUOTAS : 2026;
   const hoy = new Date();
-  const anioActual = hoy.getFullYear();
-  const inicio = typeof ANIO_INICIO_CUOTAS === "number" ? ANIO_INICIO_CUOTAS : 2026;
-  const anios = [];
-  for (let a = inicio; a <= anioActual; a++) {
-    anios.push(a);
-  }
-  return anios.length > 0 ? anios : [anioActual];
-}
 
-function calcularMontoPorCobrarDashboard(mes, obra, matMap) {
-  let deudaCuota = 0;
-  let deudaMultas = 0;
-
-  const obraFiltroNorm = obra && obra !== "TODAS" ? normalizarObraTexto(obra) : "";
-
-  // 1) Filtrar hermanos aplicables según obra (y si se elige un mes específico, excluir inactivos a fin de ese mes)
-  const hayMesEspecifico = Boolean(mes && mes !== "TODOS" && /^\d{4}-\d{2}$/.test(mes));
-  let fechaCorteMes = "";
-  if (hayMesEspecifico) {
-    const anioNum = Number(mes.slice(0, 4)) || new Date().getFullYear();
-    const mesNum = Number(mes.slice(5, 7)) || 1;
-    const ultimoDia = new Date(anioNum, mesNum, 0).getDate();
-    fechaCorteMes = `${mes}-${String(ultimoDia).padStart(2, "0")}`;
-  }
-
-  const hermanosBase = (Array.isArray(DB.matriculados) ? DB.matriculados : []).filter(m => {
+  const hermanosBase = (Array.isArray(DB?.matriculados) ? DB.matriculados : []).filter(m => {
     if (!m) return false;
-    const idH = String(m.ID_Hermano || "").trim();
+    const idH = String(m.ID_Hermano || m.ID || m.Codigo || "").trim();
     if (!idH) return false;
 
-    if (obraFiltroNorm) {
-      const obraMat = normalizarObraTexto(m.Obra || m.Congregacion || "");
-      if (obraMat !== obraFiltroNorm) return false;
+    if (!esTodasLasObras) {
+      const obraMat = typeof normalizarObraTexto === "function"
+        ? normalizarObraTexto(m.Obra || m.Congregacion || "")
+        : String(m.Obra || m.Congregacion || "").trim().toUpperCase();
+      if (obraMat && obraMat !== obraFiltroNorm) return false;
     }
-
-    if (hayMesEspecifico && typeof estaInactivoEnFecha === "function") {
-      if (estaInactivoEnFecha(m, fechaCorteMes)) return false;
-    }
-
     return true;
   });
 
-  // 2) Calcular deuda de cuotas usando tu lógica real de cuotas exigibles y DB.cuota
-  if (typeof obtenerPeriodosExigiblesHermanoEnAnio === "function" && typeof construirMapaPagosCuota === "function") {
-    const aniosAConsultar = hayMesEspecifico
-      ? [Number(mes.slice(0, 4))]
-      : obtenerAniosExigiblesCuotasHastaHoy();
+  // Construimos el mapa de pagos desde DB.cuota (o DB.cuotas)
+  const mapaPagos = new Map();
+  const listaCuotas = Array.isArray(DB?.cuota) ? DB.cuota : (Array.isArray(DB?.cuotas) ? DB.cuotas : []);
 
-    const listaCuotas = Array.isArray(DB.cuota) ? DB.cuota : (Array.isArray(DB.cuotas) ? DB.cuotas : []);
-    const montoUnitario = typeof MONTO_CUOTA_MENSUAL === "number" ? MONTO_CUOTA_MENSUAL : 2;
+  listaCuotas.forEach(c => {
+    if (!c) return;
+    const idH = String(c.ID_Hermano || c.ID || c.Codigo || "").trim();
+    if (!idH) return;
 
-    hermanosBase.forEach(m => {
-      const idH = String(m.ID_Hermano || "").trim();
-      if (!idH) return;
+    const rawPeriodo = String(c.Anio_Mes || c.Mes || c.Periodo || c.Mes_Anio || "").trim();
+    let per = "";
+    if (/^\d{4}-\d{2}$/.test(rawPeriodo)) {
+      per = rawPeriodo;
+    } else if (/^\d{4}\/\d{2}$/.test(rawPeriodo)) {
+      per = rawPeriodo.replace("/", "-");
+    } else if (/^\d{1,2}$/.test(rawPeriodo)) {
+      const anioDoc = Number(c.Anio || c.Ano || anioInicio) || anioInicio;
+      per = `${anioDoc}-${String(Number(rawPeriodo)).padStart(2, "0")}`;
+    } else if (typeof mesClave === "function") {
+      per = mesClave(rawPeriodo, c.Fecha);
+    }
 
-      aniosAConsultar.forEach(anio => {
-        const periodosExigibles = obtenerPeriodosExigiblesHermanoEnAnio(m, anio);
-        if (!periodosExigibles || periodosExigibles.size === 0) return;
+    if (!/^\d{4}-\d{2}$/.test(per)) return;
 
-        const mapaPagos = construirMapaPagosCuota(idH, anio, listaCuotas);
+    const estadoRaw = String(c.Estado_Cuota ?? c.Estado ?? c.Pagado ?? c.Monto_Pagado ?? c.Valor ?? "").trim().toLowerCase();
+    const pagado =
+      c.Pagado === true ||
+      Number(c.Monto_Pagado ?? c.Abonado ?? 0) >= montoCuotaMes ||
+      ["p", "pagado", "pagada", "cancelado", "cancelada", "ok", "true", "1", "si", "sí"].includes(estadoRaw);
 
-        periodosExigibles.forEach(periodo => {
-          // Si se filtró un mes concreto (YYYY-MM), solo sumar deuda de ese mes
-          if (hayMesEspecifico && periodo !== mes) return;
+    mapaPagos.set(`${idH}|${per}`, pagado);
+  });
 
-          const estaPagado = Boolean(mapaPagos && mapaPagos.get(periodo) === true);
-          if (!estaPagado) {
-            deudaCuota += montoUnitario;
+  const hayMesEspecifico = Boolean(mes && mes !== "TODOS" && /^\d{4}-\d{2}$/.test(mes));
+  const anioObjetivo = hayMesEspecifico ? Number(mes.slice(0, 4)) : hoy.getFullYear();
+
+  let deudaTotal = 0;
+
+  hermanosBase.forEach(m => {
+    const idH = String(m.ID_Hermano || m.ID || m.Codigo || "").trim();
+
+    if (typeof obtenerPeriodosExigiblesHermanoEnAnio === "function") {
+      const anios = hayMesEspecifico
+        ? [anioObjetivo]
+        : Array.from({ length: Math.max(1, hoy.getFullYear() - anioInicio + 1) }, (_, i) => anioInicio + i);
+
+      anios.forEach(anio => {
+        const periodos = obtenerPeriodosExigiblesHermanoEnAnio(m, anio);
+        if (!periodos) return;
+        periodos.forEach(periodo => {
+          // Si se eligió un mes específico (ej. 2026-12), revisa si el usuario quiere acumulado del año o solo ese mes:
+          // Aquí sumamos todo el año exigible hasta el mes seleccionado (o todo el año si es el último mes)
+          if (hayMesEspecifico && periodo > mes) return;
+          if (!mapaPagos.get(`${idH}|${periodo}`)) {
+            deudaTotal += montoCuotaMes;
           }
         });
       });
-    });
-  }
+    } else {
+      // Fallback por meses del año (01 a 12 o hasta el mes actual/seleccionado)
+      const mesLimite = hayMesEspecifico
+        ? Number(mes.slice(5, 7))
+        : (anioObjetivo === hoy.getFullYear() ? hoy.getMonth() + 1 : 12);
 
-  // 3) Calcular multas pendientes reales desde DB.multasPolo
-  const listaMultas = Array.isArray(DB.multasPolo) ? DB.multasPolo : (Array.isArray(DB.multas) ? DB.multas : []);
-  const idsHermanosSet = new Set(hermanosBase.map(m => String(m.ID_Hermano || "").trim()));
+      for (let mo = 1; mo <= mesLimite; mo++) {
+        const periodo = `${anioObjetivo}-${String(mo).padStart(2, "0")}`;
+        const fechaCorte = `${periodo}-28`;
+        if (typeof estaMatriculadoEnFecha === "function" && !estaMatriculadoEnFecha(m, fechaCorte)) continue;
+        if (typeof estaInactivoEnFecha === "function" && estaInactivoEnFecha(m, fechaCorte)) continue;
+
+        if (!mapaPagos.get(`${idH}|${periodo}`)) {
+          deudaTotal += montoCuotaMes;
+        }
+      }
+    }
+  });
+
+  return deudaTotal;
+}
+
+function calcularMontoPorCobrarDashboard(mes, obra, matMap) {
+  const deudaCuota = calcularDeudaCuotasExacta(mes, obra, matMap);
+  let deudaMultas = 0;
+
+  const selectObraEl = document.getElementById("filtro-obra");
+  const textoObraSelect = selectObraEl && selectObraEl.options[selectObraEl.selectedIndex]
+    ? selectObraEl.options[selectObraEl.selectedIndex].text.toLowerCase()
+    : "";
+  const esTodasLasObras = !obra || obra === "TODAS" || obra === "TODOS" || textoObraSelect.includes("todas");
+  const obraFiltroNorm = !esTodasLasObras && typeof normalizarObraTexto === "function"
+    ? normalizarObraTexto(obra)
+    : String(obra || "").trim().toUpperCase();
+
+  const listaMultas = Array.isArray(DB?.multasPolo) ? DB.multasPolo : (Array.isArray(DB?.multas) ? DB.multas : []);
+  const idsSet = new Set(
+    (Array.isArray(DB?.matriculados) ? DB.matriculados : []).map(m => String(m.ID_Hermano || m.ID || "").trim())
+  );
 
   listaMultas.forEach(mu => {
     if (!mu) return;
-    const estado = String(mu.Estado_Pago || mu.Estado || "").trim().toLowerCase();
-    if (estado && estado !== "pendiente") return;
+    const estado = String(mu.Estado_Pago || mu.Estado || "Pendiente").trim().toLowerCase();
+    if (["pagado", "pagada", "cancelado", "cancelada", "anulado", "anulada"].includes(estado)) return;
 
     const idH = String(mu.ID_Hermano || mu.ID || "").trim();
-    const matRef = matMap && typeof matMap.get === "function" ? matMap.get(idH) : null;
-
-    if (obraFiltroNorm) {
-      const obraMulta = normalizarObraTexto(mu.Obra || (matRef && matRef.Obra) || "");
-      if (obraMulta && obraMulta !== obraFiltroNorm) {
-        return;
-      }
-      if (!obraMulta && idH && idsHermanosSet.size > 0 && !idsHermanosSet.has(idH)) {
-        return;
-      }
+    if (!esTodasLasObras) {
+      const matRef = matMap && typeof matMap.get === "function" ? matMap.get(idH) : null;
+      const obraMu = typeof normalizarObraTexto === "function"
+        ? normalizarObraTexto(mu.Obra || matRef?.Obra || "")
+        : String(mu.Obra || matRef?.Obra || "").trim().toUpperCase();
+      if (obraMu && obraMu !== obraFiltroNorm) return;
+      if (!obraMu && idH && idsSet.size > 0 && !idsSet.has(idH)) return;
     }
 
-    if (hayMesEspecifico && typeof mesClave === "function") {
-      const mClave = mesClave(mu.Anio_Mes || mu.Mes, mu.Fecha);
-      if (mClave && mClave !== mes) return;
-    }
-
-    const montoMulta = Number(mu.Monto ?? mu.Multa ?? 1);
-    deudaMultas += Number.isFinite(montoMulta) && montoMulta > 0 ? montoMulta : 1;
+    const monto = Number(mu.Monto ?? mu.Multa ?? 1);
+    deudaMultas += Number.isFinite(monto) && monto > 0 ? monto : 1;
   });
 
-  const totalPorCobrar = deudaCuota + deudaMultas;
   return {
-    totalPorCobrar,
+    totalPorCobrar: deudaCuota + deudaMultas,
     deudaCuota,
     deudaMultas
   };
@@ -2168,8 +2205,8 @@ function actualizarTarjetaMontoPorCobrar(mes, obra, matMap) {
   const elBadge = document.getElementById("kpi-cobrar-sub-periodo");
 
   if (elTotal) elTotal.textContent = `S/. ${totalPorCobrar.toFixed(2)}`;
-  if (elCuota) elCuota.textContent = Number.isInteger(deudaCuota) ? String(deudaCuota) : deudaCuota.toFixed(2);
-  if (elMultas) elMultas.textContent = Number.isInteger(deudaMultas) ? String(deudaMultas) : deudaMultas.toFixed(2);
+  if (elCuota) elCuota.textContent = deudaCuota.toFixed(2);
+  if (elMultas) elMultas.textContent = String(Math.round(deudaMultas));
   if (elBadge) {
     elBadge.textContent = (mes && mes !== "TODOS" && /^\d{4}-\d{2}$/.test(mes)) ? mes : "Acumulado";
   }
