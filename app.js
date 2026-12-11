@@ -2044,7 +2044,14 @@ function pintarVistaDetalladaTarjeta1(datosDet) {
   if (elTotalEvang) elTotalEvang.textContent = String(datosDet.totalEvangelizadores);
 }
 
-function calcularDeudaCuotas2026(obra, matMap) {
+function obtenerAnioObjetivoDashboard(mes) {
+  if (mes && /^\d{4}-\d{2}$/.test(String(mes).trim())) {
+    return Number(String(mes).trim().slice(0, 4));
+  }
+  return new Date().getFullYear();
+}
+
+function calcularDeudaCuotasPorAnio(anioObjetivo, obra, matMap) {
   const selectObraEl = document.getElementById("filtro-obra");
   const textoObraSelect = selectObraEl && selectObraEl.options[selectObraEl.selectedIndex]
     ? selectObraEl.options[selectObraEl.selectedIndex].text.toLowerCase()
@@ -2055,7 +2062,8 @@ function calcularDeudaCuotas2026(obra, matMap) {
     : String(obra || "").trim().toUpperCase();
 
   const montoCuotaMes = typeof MONTO_CUOTA_MENSUAL === "number" ? MONTO_CUOTA_MENSUAL : 2;
-  const anio2026 = 2026;
+  const anioNum = Number(anioObjetivo) || new Date().getFullYear();
+  const prefijoAnio = `${anioNum}-`;
   const hoy = new Date();
   const historialInact = Array.isArray(DB?.historialInactividad) ? DB.historialInactividad : [];
 
@@ -2073,8 +2081,8 @@ function calcularDeudaCuotas2026(obra, matMap) {
     return true;
   });
 
-  // Mapa de pagos de 2026 desde DB.cuota
-  const pagados2026 = new Set();
+  // Mapa de pagos del año seleccionado desde DB.cuota
+  const pagadosAnio = new Set();
   const listaCuotas = Array.isArray(DB?.cuota) ? DB.cuota : (Array.isArray(DB?.cuotas) ? DB.cuotas : []);
 
   listaCuotas.forEach(c => {
@@ -2087,7 +2095,7 @@ function calcularDeudaCuotas2026(obra, matMap) {
       ? (normalizarFechaCuotaISO(rawPeriodo).slice(0, 7) || rawPeriodo.slice(0, 7))
       : rawPeriodo.slice(0, 7);
 
-    if (!perIso.startsWith("2026-")) return;
+    if (!perIso.startsWith(prefijoAnio)) return;
 
     const estado = String(c.Estado_Pago || c.estado_pago || c.Estado || c.estado || "Pagado")
       .trim()
@@ -2097,36 +2105,38 @@ function calcularDeudaCuotas2026(obra, matMap) {
     const estaPagado = !esAnulado && (estado === "pagado" || estado === "p" || monto > 0);
 
     if (estaPagado) {
-      pagados2026.add(`${idH}__${perIso}`);
+      pagadosAnio.add(`${idH}__${perIso}`);
     } else {
-      pagados2026.delete(`${idH}__${perIso}`);
+      pagadosAnio.delete(`${idH}__${perIso}`);
     }
   });
 
-  let deudaTotal2026 = 0;
+  let deudaTotalAnio = 0;
 
   hermanosBase.forEach(m => {
     const idH = String(m.ID || m.ID_Hermano || m.Codigo || "").trim().toUpperCase();
 
     if (typeof obtenerPeriodosExigiblesHermanoEnAnio === "function") {
-      const exigibles = obtenerPeriodosExigiblesHermanoEnAnio(m, anio2026, historialInact, hoy);
+      const exigibles = obtenerPeriodosExigiblesHermanoEnAnio(m, anioNum, historialInact, hoy);
       if (!Array.isArray(exigibles) || exigibles.length === 0) return;
 
       let pagadosExigibles = 0;
       exigibles.forEach(per => {
-        if (pagados2026.has(`${idH}__${per}`)) pagadosExigibles++;
+        if (pagadosAnio.has(`${idH}__${per}`)) pagadosExigibles++;
       });
 
       const mesesDebe = Math.max(0, exigibles.length - pagadosExigibles);
-      deudaTotal2026 += mesesDebe * montoCuotaMes;
+      deudaTotalAnio += mesesDebe * montoCuotaMes;
     }
   });
 
-  return deudaTotal2026;
+  return deudaTotalAnio;
 }
 
 function calcularMontoPorCobrarDashboard(mes, obra, matMap) {
-  const deudaCuota = calcularDeudaCuotas2026(obra, matMap);
+  const anioObjetivo = obtenerAnioObjetivoDashboard(mes);
+  const prefijoAnio = `${anioObjetivo}-`;
+  const deudaCuota = calcularDeudaCuotasPorAnio(anioObjetivo, obra, matMap);
   let deudaMultas = 0;
 
   const selectObraEl = document.getElementById("filtro-obra");
@@ -2146,9 +2156,11 @@ function calcularMontoPorCobrarDashboard(mes, obra, matMap) {
   listaMultas.forEach(mu => {
     if (!mu) return;
 
-    // Solo multas de 2026
-    const fMulta = typeof claveFecha === "function" ? claveFecha(mu.Fecha_Multa || mu.Fecha) : String(mu.Fecha_Multa || mu.Fecha || "");
-    if (fMulta && !fMulta.startsWith("2026-")) return;
+    // Filtrar multas del año seleccionado (si tienen fecha)
+    const fMulta = typeof claveFecha === "function"
+      ? claveFecha(mu.Fecha_Multa || mu.Fecha)
+      : String(mu.Fecha_Multa || mu.Fecha || "");
+    if (fMulta && !fMulta.startsWith(prefijoAnio)) return;
 
     const estado = String(mu.Estado_Pago || mu.Estado || "Pendiente").trim().toLowerCase();
     if (["pagado", "pagada", "cancelado", "cancelada", "anulado", "anulada"].includes(estado)) return;
@@ -2168,6 +2180,7 @@ function calcularMontoPorCobrarDashboard(mes, obra, matMap) {
   });
 
   return {
+    anioObjetivo,
     totalPorCobrar: deudaCuota + deudaMultas,
     deudaCuota,
     deudaMultas
@@ -2175,7 +2188,7 @@ function calcularMontoPorCobrarDashboard(mes, obra, matMap) {
 }
 
 function actualizarTarjetaMontoPorCobrar(mes, obra, matMap) {
-  const { totalPorCobrar, deudaCuota, deudaMultas } = calcularMontoPorCobrarDashboard(mes, obra, matMap);
+  const { anioObjetivo, totalPorCobrar, deudaCuota, deudaMultas } = calcularMontoPorCobrarDashboard(mes, obra, matMap);
 
   const elTotal = document.getElementById("kpi-monto-por-cobrar");
   const elCuota = document.getElementById("kpi-cobrar-cuota");
@@ -2185,7 +2198,7 @@ function actualizarTarjetaMontoPorCobrar(mes, obra, matMap) {
   if (elTotal) elTotal.textContent = `S/. ${totalPorCobrar.toFixed(2)}`;
   if (elCuota) elCuota.textContent = deudaCuota.toFixed(2);
   if (elMultas) elMultas.textContent = String(Math.round(deudaMultas));
-  if (elBadge) elBadge.textContent = "2026";
+  if (elBadge) elBadge.textContent = String(anioObjetivo);
 }
 
 function renderDashboard() {
