@@ -671,16 +671,16 @@
           </select>
         </div>
       </div>
-
       <div id="lista-candidatos-body" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
+    
     <section id="view-collage" class="hidden space-y-4">
-      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Armador Rápido de Collage</h2>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Collage Automático de Campaña (6 a 15 fotos)</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Selecciona las fotos que necesites desde tu celular o PC; se acomodan solas y recién al terminar puedes guardar el collage armado como respaldo en PNG.
+              Sube entre 6 y 15 fotos desde tu celular o PC; el diseño se acomoda solo según la cantidad y recién al terminar guardas el collage armado en PNG.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -697,30 +697,24 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-xs">
-          <div class="flex items-center gap-1.5">
-            <label for="collage-estilo" class="font-bold text-slate-600">Disposición:</label>
-            <select id="collage-estilo" onchange="renderCollage()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold bg-slate-50">
-              <option value="auto">Automática (según cantidad)</option>
-              <option value="portada">Primera foto destacada</option>
-              <option value="grid-2">2 columnas</option>
-              <option value="grid-3">3 columnas</option>
-            </select>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <label for="collage-titulo" class="font-bold text-slate-600">Título opcional:</label>
-            <input id="collage-titulo" type="text" oninput="renderCollage()" placeholder="Ej. Campaña — Viernes..." class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white w-52 sm:w-64" />
-          </div>
-          <span id="collage-contador" class="ml-auto font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full">0 fotos</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <span id="collage-estado" class="font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
+            Selecciona entre 6 y 15 fotos para generar el collage.
+          </span>
+          <span id="collage-contador" class="font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full">0 / 15 fotos</span>
         </div>
       </div>
 
-      <div id="collage-lienzo-wrap" class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200">
-        <h3 id="collage-titulo-preview" class="text-sm sm:text-base font-extrabold text-slate-800 mb-3 hidden"></h3>
-        <div id="collage-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <p id="collage-vacio" class="col-span-full text-center text-xs sm:text-sm text-slate-400 py-10">
-            Aún no has seleccionado fotos. Toca <b>+ Elegir fotos</b> para armar tu collage.
-          </p>
+      <div class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <div id="collage-stage" class="relative mx-auto w-full max-w-[900px] rounded-xl overflow-hidden shadow-inner border border-amber-200/70" style="aspect-ratio: 3 / 4; background: linear-gradient(160deg, #f7efe2 0%, #ead7b7 55%, #dfbe8d 100%);">
+          <div id="collage-boxes" class="absolute inset-0"></div>
+          <div id="collage-emblema" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none flex flex-col items-center text-center px-3 py-1.5 rounded-2xl" style="background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(2px); box-shadow: 0 6px 20px rgba(0,0,0,0.16);">
+            <img id="collage-logo-img" src="assets/logo-arca-misionera.png" alt="Arca Misionera" class="w-10 h-10 sm:w-12 sm:h-12 object-contain mb-0.5" onerror="this.style.display='none'; document.getElementById('collage-logo-fallback').classList.remove('hidden');" />
+            <div id="collage-logo-fallback" class="hidden w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center border-2 border-white shadow mb-0.5">AM</div>
+            <span class="font-black uppercase tracking-wide leading-tight text-xs sm:text-sm md:text-base" style="color: #15803d; text-shadow: -1.5px -1.5px 0 #ffffff, 1.5px -1.5px 0 #ffffff, -1.5px 1.5px 0 #ffffff, 1.5px 1.5px 0 #ffffff, 0 0 6px #ffffff;">
+              Campaña Evangelizadora
+            </span>
+          </div>
         </div>
       </div>
     </section>
