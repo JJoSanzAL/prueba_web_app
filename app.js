@@ -5804,7 +5804,7 @@ if (typeof cargarFormularioFecha === "function") {
 
   // Retorna { boxes: [[x, y, w, h], ...], badgePos: [cx, cy] } en coordenadas normalizadas 0..1
   function obtenerPlantilla(n) {
-    if (n === 9 || n === 12) {
+    if (n === 9) {
       const filas = n / 3;
       const cols = 3;
       const padX = 0.04, padY = 0.035;
@@ -5886,6 +5886,22 @@ if (typeof cargarFormularioFecha === "function") {
           badgePos: [0.5, 0.28]
         };
 
+      case 12:
+        // 11 alrededor + 1 al centro, con logo + letra arriba en el centro
+        return {
+          boxes: [
+            // Arriba (3)
+            [0.04, 0.03, 0.29, 0.17], [0.355, 0.03, 0.29, 0.17], [0.67, 0.03, 0.29, 0.17],
+            // Izquierda (2) y Derecha (2)
+            [0.04, 0.22, 0.225, 0.26], [0.04, 0.50, 0.225, 0.26],
+            [0.735, 0.22, 0.225, 0.26], [0.735, 0.50, 0.225, 0.26],
+            // Abajo (4) -> 3 + 2 + 2 + 4 = 11 alrededor
+            [0.035, 0.78, 0.225, 0.19], [0.272, 0.78, 0.225, 0.19], [0.51, 0.78, 0.225, 0.19], [0.747, 0.78, 0.218, 0.19],
+            // Centro (1) debajo del emblema superior -> + 1 = 12 fotos
+            [0.285, 0.35, 0.43, 0.41]
+          ],
+          badgePos: [0.5, 0.275]
+        };    
       case 13:
         // 12 alrededor + 1 al centro, con logo + letra arriba en el centro
         return {
@@ -6141,7 +6157,7 @@ if (typeof cargarFormularioFecha === "function") {
       const cx = plantilla.badgePos[0] * W;
       const cy = plantilla.badgePos[1] * H;
       const texto = "Campaña Evangelizadora";
-      const fontSize = n >= 11 ? 44 : 38;
+      const fontSize = n >= 11 ? 46 : 40;
 
       let logoImg = null;
       try {
@@ -6150,8 +6166,8 @@ if (typeof cargarFormularioFecha === "function") {
         logoImg = null;
       }
 
-      const maxLogoW = n >= 11 ? 250 : 210;
-      const maxLogoH = n >= 11 ? 88 : 74;
+      const maxLogoW = n >= 11 ? 265 : 225;
+      const maxLogoH = n >= 11 ? 90 : 80;
       const totalBloqueH = maxLogoH + 10 + fontSize;
       const startY = cy - totalBloqueH / 2;
 
