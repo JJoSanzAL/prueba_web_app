@@ -675,12 +675,16 @@
     </section>
     
     <section id="view-collage" class="hidden space-y-4">
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700;1,800&display=swap" rel="stylesheet">
+
       <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Collage Automático de Campaña (6 a 15 fotos)</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Sube entre 6 y 15 fotos desde tu celular o PC; el diseño se acomoda solo según la cantidad y recién al terminar guardas el collage armado en PNG.
+              Sube entre 6 y 15 fotos desde tu celular o PC; el diseño se acomoda solo según la cantidad y al terminar guardas el collage armado en PNG.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -708,10 +712,10 @@
       <div class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
         <div id="collage-stage" class="relative mx-auto w-full max-w-[900px] rounded-xl overflow-hidden shadow-inner border border-amber-200/70" style="aspect-ratio: 3 / 4; background: linear-gradient(160deg, #f7efe2 0%, #ead7b7 55%, #dfbe8d 100%);">
           <div id="collage-boxes" class="absolute inset-0"></div>
-          <div id="collage-emblema" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none flex flex-col items-center text-center px-3 py-1.5 rounded-2xl" style="background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(2px); box-shadow: 0 6px 20px rgba(0,0,0,0.16);">
-            <img id="collage-logo-img" src="assets/logo-arca-misionera.png" alt="Arca Misionera" class="w-10 h-10 sm:w-12 sm:h-12 object-contain mb-0.5" onerror="this.style.display='none'; document.getElementById('collage-logo-fallback').classList.remove('hidden');" />
-            <div id="collage-logo-fallback" class="hidden w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center border-2 border-white shadow mb-0.5">AM</div>
-            <span class="font-black uppercase tracking-wide leading-tight text-xs sm:text-sm md:text-base" style="color: #15803d; text-shadow: -1.5px -1.5px 0 #ffffff, 1.5px -1.5px 0 #ffffff, -1.5px 1.5px 0 #ffffff, 1.5px 1.5px 0 #ffffff, 0 0 6px #ffffff;">
+          <div id="collage-emblema" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none flex flex-col items-center text-center px-2 py-1">
+            <img id="collage-logo-img" src="assets/logo-arca-misionera.png" alt="Arca Misionera" class="h-9 sm:h-11 w-auto max-w-[130px] sm:max-w-[160px] object-contain mb-0.5 drop-shadow-[0_2px_4px_rgba(255,255,255,0.9)]" onerror="this.style.display='none'; document.getElementById('collage-logo-fallback').classList.remove('hidden');" />
+            <div id="collage-logo-fallback" class="hidden px-2.5 py-1 rounded-full bg-emerald-700 text-white font-bold text-xs border-2 border-white shadow mb-0.5">Arca Misionera</div>
+            <span class="italic font-extrabold leading-tight text-sm sm:text-base md:text-lg" style="font-family: 'Playfair Display', Georgia, cursive; color: #15803d; text-shadow: -2px -2px 0 #ffffff, 2px -2px 0 #ffffff, -2px 2px 0 #ffffff, 2px 2px 0 #ffffff, 0 -2px 0 #ffffff, 0 2px 0 #ffffff, -2px 0 0 #ffffff, 2px 0 0 #ffffff;">
               Campaña Evangelizadora
             </span>
           </div>
