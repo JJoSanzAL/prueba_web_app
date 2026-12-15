@@ -5804,30 +5804,7 @@ if (typeof cargarFormularioFecha === "function") {
 
   // Retorna { boxes: [[x, y, w, h], ...], badgePos: [cx, cy] } en coordenadas normalizadas 0..1
   function obtenerPlantilla(n) {
-    if (n === 9 || n === 12 || n === 15) {
-      if (n === 15) {
-        // 13 alrededor + 2 al centro, con emblema justo al medio entre las 2 fotos centrales
-        return {
-          boxes: [
-            // Arriba (3)
-            [0.035, 0.03, 0.295, 0.165], [0.352, 0.03, 0.295, 0.165], [0.67, 0.03, 0.295, 0.165],
-            // Laterales altos (2)
-            [0.035, 0.215, 0.23, 0.18], [0.735, 0.215, 0.23, 0.18],
-            // Laterales medios (2)
-            [0.035, 0.415, 0.23, 0.18], [0.735, 0.415, 0.23, 0.18],
-            // Laterales bajos (2)
-            [0.035, 0.615, 0.23, 0.18], [0.735, 0.615, 0.23, 0.18],
-            // Abajo (3)
-            [0.035, 0.81, 0.295, 0.16], [0.352, 0.81, 0.295, 0.16], [0.67, 0.81, 0.295, 0.16],
-            // 2 fotos al centro (arriba y abajo del emblema central)
-            [0.29, 0.22, 0.42, 0.205],
-            [0.29, 0.585, 0.42, 0.205]
-          ],
-          badgePos: [0.5, 0.505]
-        };
-      }
-
-      // 9 (3x3) y 12 (4x3) conservan su disposición de fotos con emblema justo al medio entre filas
+    if (n === 9 || n === 12) {
       const filas = n / 3;
       const cols = 3;
       const padX = 0.04, padY = 0.035;
@@ -5862,11 +5839,11 @@ if (typeof cargarFormularioFecha === "function") {
         // Logo + texto arriba; 7 fotos debajo acomodadas sin que el emblema tape ninguna
         return {
           boxes: [
-            [0.04, 0.14, 0.29, 0.25], [0.355, 0.14, 0.29, 0.25], [0.67, 0.14, 0.29, 0.25],
+            [0.04, 0.145, 0.29, 0.245], [0.355, 0.145, 0.29, 0.245], [0.67, 0.145, 0.29, 0.245],
             [0.24, 0.415, 0.52, 0.27],
             [0.04, 0.71, 0.29, 0.25], [0.355, 0.71, 0.29, 0.25], [0.67, 0.71, 0.29, 0.25]
           ],
-          badgePos: [0.5, 0.07]
+          badgePos: [0.5, 0.072]
         };
 
       case 8:
@@ -5893,43 +5870,73 @@ if (typeof cargarFormularioFecha === "function") {
         };
 
       case 11:
-        // 11 fotos alrededor dejando espacio central libre para el emblema
+        // 10 alrededor + 1 al centro, con logo + letra arriba en el centro
         return {
           boxes: [
-            [0.04, 0.035, 0.29, 0.19], [0.355, 0.035, 0.29, 0.19], [0.67, 0.035, 0.29, 0.19],
-            [0.04, 0.25, 0.23, 0.22], [0.73, 0.25, 0.23, 0.22],
-            [0.04, 0.495, 0.23, 0.22], [0.73, 0.495, 0.23, 0.22],
-            [0.04, 0.74, 0.22, 0.225], [0.275, 0.74, 0.22, 0.225], [0.51, 0.74, 0.22, 0.225], [0.745, 0.74, 0.215, 0.225]
+            // Arriba (3)
+            [0.04, 0.03, 0.29, 0.175], [0.355, 0.03, 0.29, 0.175], [0.67, 0.03, 0.29, 0.175],
+            // Izquierda (2) y Derecha (2)
+            [0.04, 0.225, 0.225, 0.25], [0.04, 0.495, 0.225, 0.25],
+            [0.735, 0.225, 0.225, 0.25], [0.735, 0.495, 0.225, 0.25],
+            // Abajo (3)
+            [0.04, 0.77, 0.29, 0.195], [0.355, 0.77, 0.29, 0.195], [0.67, 0.77, 0.29, 0.195],
+            // Centro (1) debajo del emblema superior
+            [0.285, 0.355, 0.43, 0.39]
           ],
-          badgePos: [0.5, 0.48]
+          badgePos: [0.5, 0.28]
         };
 
       case 13:
-        // 13 fotos alrededor dejando espacio central libre para el emblema
+        // 12 alrededor + 1 al centro, con logo + letra arriba en el centro
         return {
           boxes: [
-            [0.035, 0.03, 0.225, 0.18], [0.272, 0.03, 0.225, 0.18], [0.51, 0.03, 0.225, 0.18], [0.747, 0.03, 0.218, 0.18],
-            [0.035, 0.23, 0.225, 0.17], [0.74, 0.23, 0.225, 0.17],
-            [0.035, 0.42, 0.225, 0.17], [0.74, 0.42, 0.225, 0.17],
-            [0.035, 0.61, 0.225, 0.17], [0.74, 0.61, 0.225, 0.17],
-            [0.035, 0.80, 0.295, 0.17], [0.352, 0.80, 0.295, 0.17], [0.67, 0.80, 0.295, 0.17]
+            // Arriba (4)
+            [0.035, 0.025, 0.225, 0.16], [0.272, 0.025, 0.225, 0.16], [0.51, 0.025, 0.225, 0.16], [0.747, 0.025, 0.218, 0.16],
+            // Izquierda (2) y Derecha (2)
+            [0.035, 0.205, 0.225, 0.27], [0.035, 0.495, 0.225, 0.27],
+            [0.74, 0.205, 0.225, 0.27], [0.74, 0.495, 0.225, 0.27],
+            // Abajo (4)
+            [0.035, 0.785, 0.225, 0.185], [0.272, 0.785, 0.225, 0.185], [0.51, 0.785, 0.225, 0.185], [0.747, 0.785, 0.218, 0.185],
+            // Centro (1) debajo del emblema superior
+            [0.285, 0.34, 0.43, 0.42]
           ],
-          badgePos: [0.5, 0.5]
+          badgePos: [0.5, 0.26]
         };
 
       case 14:
-        // 13 alrededor + 1 al centro; emblema colocado arriba sin pisar la foto central
+        // 13 alrededor + 1 al centro, con logo + letra arriba en el centro
         return {
           boxes: [
-            [0.035, 0.125, 0.295, 0.165], [0.352, 0.125, 0.295, 0.165], [0.67, 0.125, 0.295, 0.165],
-            [0.035, 0.31, 0.225, 0.16], [0.74, 0.31, 0.225, 0.16],
-            [0.035, 0.485, 0.225, 0.16], [0.74, 0.485, 0.225, 0.16],
-            [0.035, 0.66, 0.225, 0.145], [0.74, 0.66, 0.225, 0.145],
-            [0.035, 0.82, 0.225, 0.15], [0.272, 0.82, 0.225, 0.15], [0.51, 0.82, 0.225, 0.15], [0.747, 0.82, 0.218, 0.15],
-            // Foto central
-            [0.285, 0.315, 0.43, 0.475]
+            // Arriba (4)
+            [0.035, 0.025, 0.225, 0.155], [0.272, 0.025, 0.225, 0.155], [0.51, 0.025, 0.225, 0.155], [0.747, 0.025, 0.218, 0.155],
+            // Izquierda (3)
+            [0.035, 0.195, 0.22, 0.18], [0.035, 0.39, 0.22, 0.18], [0.035, 0.585, 0.22, 0.18],
+            // Derecha (3)
+            [0.745, 0.195, 0.22, 0.18], [0.745, 0.39, 0.22, 0.18], [0.745, 0.585, 0.22, 0.18],
+            // Abajo (3)
+            [0.035, 0.785, 0.295, 0.185], [0.352, 0.785, 0.295, 0.185], [0.67, 0.785, 0.295, 0.185],
+            // Centro (1) debajo del emblema superior
+            [0.28, 0.34, 0.44, 0.42]
           ],
-          badgePos: [0.5, 0.062]
+          badgePos: [0.5, 0.26]
+        };
+
+      case 15:
+        // 14 alrededor + 1 al centro, con logo + letra arriba en el centro
+        return {
+          boxes: [
+            // Arriba (4)
+            [0.035, 0.025, 0.225, 0.155], [0.272, 0.025, 0.225, 0.155], [0.51, 0.025, 0.225, 0.155], [0.747, 0.025, 0.218, 0.155],
+            // Izquierda (3)
+            [0.035, 0.195, 0.22, 0.18], [0.035, 0.39, 0.22, 0.18], [0.035, 0.585, 0.22, 0.18],
+            // Derecha (3)
+            [0.745, 0.195, 0.22, 0.18], [0.745, 0.39, 0.22, 0.18], [0.745, 0.585, 0.22, 0.18],
+            // Abajo (4)
+            [0.035, 0.785, 0.225, 0.185], [0.272, 0.785, 0.225, 0.185], [0.51, 0.785, 0.225, 0.185], [0.747, 0.785, 0.218, 0.185],
+            // Centro (1) debajo del emblema superior
+            [0.28, 0.34, 0.44, 0.42]
+          ],
+          badgePos: [0.5, 0.26]
         };
     }
     return null;
@@ -6055,7 +6062,6 @@ if (typeof cargarFormularioFecha === "function") {
     ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
   }
 
-  // Dibuja el logo completo manteniendo su proporción original dentro de un rectángulo máximo
   function dibujarContainCentrado(ctx, img, cx, cy, maxW, maxH) {
     const ratio = img.width / img.height;
     let w = maxW;
@@ -6132,11 +6138,10 @@ if (typeof cargarFormularioFecha === "function") {
         dibujarCover(ctx, img, x + marco, y + marco, Math.max(10, w - marco * 2), Math.max(10, h - marco * 2));
       });
 
-      // Emblema sin fondo blanco: logo completo proporcionado + texto cursivo verde con borde blanco
       const cx = plantilla.badgePos[0] * W;
       const cy = plantilla.badgePos[1] * H;
       const texto = "Campaña Evangelizadora";
-      const fontSize = n >= 13 ? 30 : 34;
+      const fontSize = n >= 11 ? 44 : 38;
 
       let logoImg = null;
       try {
@@ -6145,23 +6150,23 @@ if (typeof cargarFormularioFecha === "function") {
         logoImg = null;
       }
 
-      const maxLogoW = n >= 13 ? 165 : 195;
-      const maxLogoH = n >= 13 ? 58 : 68;
-      const totalBloqueH = maxLogoH + 8 + fontSize;
+      const maxLogoW = n >= 11 ? 250 : 210;
+      const maxLogoH = n >= 11 ? 88 : 74;
+      const totalBloqueH = maxLogoH + 10 + fontSize;
       const startY = cy - totalBloqueH / 2;
 
       if (logoImg) {
         ctx.save();
-        ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
-        ctx.shadowBlur = 8;
+        ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
+        ctx.shadowBlur = 10;
         dibujarContainCentrado(ctx, logoImg, cx, startY + maxLogoH / 2, maxLogoW, maxLogoH);
         ctx.restore();
       } else {
         ctx.save();
-        ctx.font = "italic 800 26px 'Playfair Display', Georgia, cursive";
+        ctx.font = "italic 800 32px 'Playfair Display', Georgia, cursive";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 7;
         ctx.strokeStyle = "#ffffff";
         ctx.strokeText("Arca Misionera", cx, startY + maxLogoH / 2);
         ctx.fillStyle = "#15803d";
@@ -6169,13 +6174,13 @@ if (typeof cargarFormularioFecha === "function") {
         ctx.restore();
       }
 
-      const txtY = startY + maxLogoH + 8 + fontSize / 2;
+      const txtY = startY + maxLogoH + 10 + fontSize / 2;
       ctx.save();
       ctx.font = `italic 800 ${fontSize}px 'Playfair Display', Georgia, cursive`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
-      ctx.lineWidth = 7;
+      ctx.lineWidth = 8;
       ctx.strokeStyle = "#ffffff";
       ctx.strokeText(texto, cx, txtY);
       ctx.fillStyle = "#15803d";
