@@ -5778,8 +5778,11 @@ if (typeof cargarFormularioFecha === "function") {
         });
         document.querySelectorAll(".nav-pill-btn").forEach(btn => {
           btn.classList.remove("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+          btn.classList.add("bg-slate-50", "text-slate-700", "border-slate-200");
         });
         if (btnCollage) {
+          btnCollage.textContent = "6. Collage";
+          btnCollage.classList.remove("bg-slate-50", "text-slate-700", "border-slate-200");
           btnCollage.classList.add("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
         }
         renderCollage();
