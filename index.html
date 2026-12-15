@@ -97,6 +97,7 @@
       <button type="button" onclick="cambiarTab('candidatos')" id="tab-candidatos" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-900 transition whitespace-nowrap flex items-center gap-1.5">
         <span>5. Candidatos</span>
         <span id="badge-count-candidatos" class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+      <button type="button" onclick="cambiarTab('collage')" id="tab-collage" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-900 transition whitespace-nowrap">
       </button>
     </div>
   </nav>
@@ -670,6 +671,56 @@
       </div>
 
       <div id="lista-candidatos-body" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+    <section id="view-collage" class="hidden space-y-4">
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Armador Rápido de Collage</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Selecciona las fotos que necesites desde tu celular o PC; se acomodan solas y recién al terminar puedes guardar el collage armado como respaldo en PNG.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="collage-input-fotos" class="cursor-pointer bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm transition">
+              + Elegir fotos
+            </label>
+            <input id="collage-input-fotos" type="file" accept="image/*" multiple onchange="agregarFotosCollage(this.files)" class="hidden" />
+            <button type="button" onclick="descargarCollagePNG()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm transition">
+              💾 Guardar Collage (PNG)
+            </button>
+            <button type="button" onclick="limpiarCollage()" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold px-3 py-2 rounded-lg transition">
+              Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex items-center gap-1.5">
+            <label for="collage-estilo" class="font-bold text-slate-600">Disposición:</label>
+            <select id="collage-estilo" onchange="renderCollage()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold bg-slate-50">
+              <option value="auto">Automática (según cantidad)</option>
+              <option value="portada">Primera foto destacada</option>
+              <option value="grid-2">2 columnas</option>
+              <option value="grid-3">3 columnas</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <label for="collage-titulo" class="font-bold text-slate-600">Título opcional:</label>
+            <input id="collage-titulo" type="text" oninput="renderCollage()" placeholder="Ej. Campaña — Viernes..." class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white w-52 sm:w-64" />
+          </div>
+          <span id="collage-contador" class="ml-auto font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full">0 fotos</span>
+        </div>
+      </div>
+
+      <div id="collage-lienzo-wrap" class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200">
+        <h3 id="collage-titulo-preview" class="text-sm sm:text-base font-extrabold text-slate-800 mb-3 hidden"></h3>
+        <div id="collage-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <p id="collage-vacio" class="col-span-full text-center text-xs sm:text-sm text-slate-400 py-10">
+            Aún no has seleccionado fotos. Toca <b>+ Elegir fotos</b> para armar tu collage.
+          </p>
+        </div>
+      </div>
     </section>
   </main>
 
