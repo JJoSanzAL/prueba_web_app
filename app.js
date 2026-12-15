@@ -5762,3 +5762,211 @@ if (typeof cargarFormularioFecha === "function") {
     sincronizarControlesAsistencia();
   };
 }
+(function initModuloCollage() {
+  window._fotosCollage = window._fotosCollage || [];
+
+  // Asegurar que cambiarTab muestre/oculte #view-collage limpiamente
+  const origCambiarTab = typeof window.cambiarTab === "function" ? window.cambiarTab : null;
+  if (origCambiarTab) {
+    window.cambiarTab = function (tabName, ...rest) {
+      const secCollage = document.getElementById("view-collage");
+      const btnCollage = document.getElementById("tab-collage");
+
+      if (tabName === "collage") {
+        document.querySelectorAll("main > section[id^='view-']").forEach(sec => {
+          sec.classList.toggle("hidden", sec.id !== "view-collage");
+        });
+        document.querySelectorAll(".nav-pill-btn").forEach(btn => {
+          btn.classList.remove("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+        });
+        if (btnCollage) {
+          btnCollage.classList.add("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+        }
+        renderCollage();
+        return;
+      }
+
+      if (secCollage) secCollage.classList.add("hidden");
+      if (btnCollage) {
+        btnCollage.classList.remove("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+      }
+      return origCambiarTab.call(this, tabName, ...rest);
+    };
+  }
+
+  window.agregarFotosCollage = function (fileList) {
+    if (!fileList || !fileList.length) return;
+    Array.from(fileList).forEach(file => {
+      if (!file.type || !file.type.startsWith("image/")) return;
+      const url = URL.createObjectURL(file);
+      window._fotosCollage.push({ url, name: file.name || "foto" });
+    });
+    const input = document.getElementById("collage-input-fotos");
+    if (input) input.value = "";
+    renderCollage();
+  };
+
+  window.quitarFotoCollage = function (idx) {
+    const item = window._fotosCollage[idx];
+    if (item && item.url && item.url.startsWith("blob:")) {
+      URL.revokeObjectURL(item.url);
+    }
+    window._fotosCollage.splice(idx, 1);
+    renderCollage();
+  };
+
+  window.limpiarCollage = function () {
+    window._fotosCollage.forEach(item => {
+      if (item && item.url && item.url.startsWith("blob:")) {
+        URL.revokeObjectURL(item.url);
+      }
+    });
+    window._fotosCollage = [];
+    renderCollage();
+  };
+
+  window.renderCollage = function () {
+    const grid = document.getElementById("collage-grid");
+    const contador = document.getElementById("collage-contador");
+    const estiloEl = document.getElementById("collage-estilo");
+    const tituloInput = document.getElementById("collage-titulo");
+    const tituloPreview = document.getElementById("collage-titulo-preview");
+    if (!grid) return;
+
+    const fotos = window._fotosCollage || [];
+    const estilo = estiloEl ? estiloEl.value : "auto";
+    const titulo = tituloInput ? tituloInput.value.trim() : "";
+
+    if (contador) {
+      contador.textContent = `${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"}`;
+    }
+
+    if (tituloPreview) {
+      tituloPreview.textContent = titulo;
+      tituloPreview.classList.toggle("hidden", !titulo);
+    }
+
+    if (fotos.length === 0) {
+      grid.className = "grid grid-cols-1 gap-3";
+      grid.innerHTML = `<p class="text-center text-xs sm:text-sm text-slate-400 py-10">Aún no has seleccionado fotos. Toca <b>+ Elegir fotos</b> para armar tu collage.</p>`;
+      return;
+    }
+
+    let colsClass = "grid-cols-2 sm:grid-cols-3";
+    if (estilo === "grid-2") colsClass = "grid-cols-1 sm:grid-cols-2";
+    else if (estilo === "grid-3") colsClass = "grid-cols-2 sm:grid-cols-3";
+    else if (estilo === "auto") {
+      if (fotos.length === 1) colsClass = "grid-cols-1 max-w-xl mx-auto";
+      else if (fotos.length === 2 || fotos.length === 4) colsClass = "grid-cols-2";
+      else colsClass = "grid-cols-2 sm:grid-cols-3";
+    } else if (estilo === "portada") {
+      colsClass = "grid-cols-2 sm:grid-cols-3";
+    }
+
+    grid.className = `grid ${colsClass} gap-3`;
+
+    grid.innerHTML = fotos.map((f, idx) => {
+      const esDestacada = estilo === "portada" && idx === 0 && fotos.length > 1;
+      const spanClass = esDestacada ? "col-span-2 aspect-video" : "aspect-square";
+      return `
+        <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 ${spanClass}">
+          <img src="${f.url}" alt="Foto ${idx + 1}" class="w-full h-full object-cover" />
+          <button
+            type="button"
+            onclick="quitarFotoCollage(${idx})"
+            title="Quitar foto"
+            class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/65 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center transition">
+            ✕
+          </button>
+        </div>
+      `;
+    }).join("");
+  };
+
+  window.descargarCollagePNG = async function () {
+    const fotos = window._fotosCollage || [];
+    if (!fotos.length) {
+      alert("Primero selecciona al menos una foto para armar el collage.");
+      return;
+    }
+
+    const estilo = document.getElementById("collage-estilo")?.value || "auto";
+    const titulo = document.getElementById("collage-titulo")?.value.trim() || "";
+
+    const cargarImg = (src) => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+
+    try {
+      const imgs = await Promise.all(fotos.map(f => cargarImg(f.url)));
+
+      let cols = 3;
+      if (estilo === "grid-2") cols = 2;
+      else if (estilo === "grid-3") cols = 3;
+      else if (estilo === "auto") {
+        if (imgs.length === 1) cols = 1;
+        else if (imgs.length === 2 || imgs.length === 4) cols = 2;
+        else cols = 3;
+      }
+
+      const anchoLienzo = 1200;
+      const gap = 16;
+      const pad = 24;
+      const headerAlto = titulo ? 64 : 0;
+      const cellW = Math.floor((anchoLienzo - pad * 2 - gap * (cols - 1)) / cols);
+      const cellH = cellW;
+
+      let filas = Math.ceil(imgs.length / cols);
+      let altoLienzo = pad * 2 + headerAlto + filas * cellH + Math.max(0, filas - 1) * gap;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = anchoLienzo;
+      canvas.height = altoLienzo;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (titulo) {
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 28px sans-serif";
+        ctx.textBaseline = "middle";
+        ctx.fillText(titulo, pad, pad + headerAlto / 2);
+      }
+
+      const startY = pad + headerAlto;
+
+      imgs.forEach((img, idx) => {
+        const r = Math.floor(idx / cols);
+        const c = idx % cols;
+        const x = pad + c * (cellW + gap);
+        const y = startY + r * (cellH + gap);
+
+        // Recorte tipo object-cover
+        const imgRatio = img.width / img.height;
+        const boxRatio = cellW / cellH;
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (imgRatio > boxRatio) {
+          sw = img.height * boxRatio;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / boxRatio;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, cellW, cellH);
+      });
+
+      const enlace = document.createElement("a");
+      const fechaHoy = new Date().toISOString().slice(0, 10);
+      enlace.download = `collage-${fechaHoy}.png`;
+      enlace.href = canvas.toDataURL("image/png");
+      enlace.click();
+    } catch (e) {
+      alert("No se pudo exportar el collage a PNG en este momento.");
+    }
+  };
+})();
