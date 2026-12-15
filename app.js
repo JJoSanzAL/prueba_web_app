@@ -5762,10 +5762,14 @@ if (typeof cargarFormularioFecha === "function") {
     sincronizarControlesAsistencia();
   };
 }
+
 (function initModuloCollage() {
   window._fotosCollage = window._fotosCollage || [];
+  const MIN_FOTOS = 6;
+  const MAX_FOTOS = 15;
+  const LOGO_SRC = "assets/logo-arca-misionera.png";
 
-  // Asegurar que cambiarTab muestre/oculte #view-collage limpiamente
+  // Mantener compatibilidad con cambiarTab y estilos de pestaña
   const origCambiarTab = typeof window.cambiarTab === "function" ? window.cambiarTab : null;
   if (origCambiarTab) {
     window.cambiarTab = function (tabName, ...rest) {
@@ -5791,21 +5795,145 @@ if (typeof cargarFormularioFecha === "function") {
 
       if (secCollage) secCollage.classList.add("hidden");
       if (btnCollage) {
+        btnCollage.textContent = "6. Collage";
         btnCollage.classList.remove("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+        btnCollage.classList.add("bg-slate-50", "text-slate-700", "border-slate-200");
       }
       return origCambiarTab.call(this, tabName, ...rest);
     };
   }
 
+  // Genera rectángulos normalizados [x, y, w, h] en rango 0..1 y posición del emblema [cx, cy]
+  function obtenerPlantilla(n) {
+    // Cuadrículas exactas de 3 columnas: emblema justo al medio entre filas
+    if (n === 9 || n === 12 || n === 15) {
+      const filas = n / 3;
+      const cols = 3;
+      const padX = 0.04, padY = 0.035;
+      const gapX = 0.022, gapY = 0.022;
+      const w = (1 - padX * 2 - gapX * (cols - 1)) / cols;
+      const h = (1 - padY * 2 - gapY * (filas - 1)) / filas;
+      const boxes = [];
+      for (let r = 0; r < filas; r++) {
+        for (let c = 0; c < cols; c++) {
+          boxes.push([
+            padX + c * (w + gapX),
+            padY + r * (h + gapY),
+            w,
+            h
+          ]);
+        }
+      }
+      return { boxes, badgePos: [0.5, 0.5] };
+    }
+
+    // Composiciones fijas por cantidad para 6, 7, 8, 10, 11, 13 y 14 (sin 2x3 ni huecos)
+    switch (n) {
+      case 6:
+        // 3 arriba, 3 abajo con espacio central limpio para el emblema
+        return {
+          boxes: [
+            [0.04, 0.05, 0.29, 0.36], [0.355, 0.05, 0.29, 0.36], [0.67, 0.05, 0.29, 0.36],
+            [0.04, 0.59, 0.29, 0.36], [0.355, 0.59, 0.29, 0.36], [0.67, 0.59, 0.29, 0.36]
+          ],
+          badgePos: [0.5, 0.5]
+        };
+
+      case 7:
+        // 3 arriba, 1 central grande (o 2 laterales + 1 centro), 3 abajo
+        return {
+          boxes: [
+            [0.04, 0.04, 0.29, 0.26], [0.355, 0.04, 0.29, 0.26], [0.67, 0.04, 0.29, 0.26],
+            [0.24, 0.33, 0.52, 0.33],
+            [0.04, 0.69, 0.29, 0.27], [0.355, 0.69, 0.29, 0.27], [0.67, 0.69, 0.29, 0.27]
+          ],
+          badgePos: [0.5, 0.17]
+        };
+
+      case 8:
+        // 3 arriba, 2 al centro (izq/der dejando centro al emblema), 3 abajo
+        return {
+          boxes: [
+            [0.04, 0.04, 0.29, 0.26], [0.355, 0.04, 0.29, 0.26], [0.67, 0.04, 0.29, 0.26],
+            [0.04, 0.33, 0.27, 0.33], [0.69, 0.33, 0.27, 0.33],
+            [0.04, 0.69, 0.29, 0.27], [0.355, 0.69, 0.29, 0.27], [0.67, 0.69, 0.29, 0.27]
+          ],
+          badgePos: [0.5, 0.5]
+        };
+
+      case 10:
+        // 3 arriba, 4 repartidas en dos filas de 2 al medio, 3 abajo
+        return {
+          boxes: [
+            [0.04, 0.035, 0.29, 0.21], [0.355, 0.035, 0.29, 0.21], [0.67, 0.035, 0.29, 0.21],
+            [0.04, 0.27, 0.445, 0.22], [0.515, 0.27, 0.445, 0.22],
+            [0.04, 0.515, 0.445, 0.22], [0.515, 0.515, 0.445, 0.22],
+            [0.04, 0.76, 0.29, 0.205], [0.355, 0.76, 0.29, 0.205], [0.67, 0.76, 0.29, 0.205]
+          ],
+          badgePos: [0.5, 0.505]
+        };
+
+      case 11:
+        // 3 arriba, 5 en dos bandas intermedias (3 + 2), 3 abajo
+        return {
+          boxes: [
+            [0.04, 0.035, 0.29, 0.20], [0.355, 0.035, 0.29, 0.20], [0.67, 0.035, 0.29, 0.20],
+            [0.04, 0.26, 0.29, 0.21], [0.355, 0.26, 0.29, 0.21], [0.67, 0.26, 0.29, 0.21],
+            [0.04, 0.495, 0.445, 0.22], [0.515, 0.495, 0.445, 0.22],
+            [0.04, 0.74, 0.29, 0.225], [0.355, 0.74, 0.29, 0.225], [0.67, 0.74, 0.29, 0.225]
+          ],
+          badgePos: [0.5, 0.505]
+        };
+
+      case 13:
+        // 3 arriba, 7 en franja media (3 + 1 central + 3? mejor 3 + 4 o 4 + 3: 3 arriba, 4 en bloque 2x2? No, 3 arriba, 3 + 1 ancho + 3? 3+3+1+3=10. Hagamos 3 arriba, 2 filas de 3 (6) + 1 central? 3+6+1+3=13 -> 3 arriba, 3 medio-sup, 1 centro, 3 medio-inf, 3 abajo = 13!)
+        return {
+          boxes: [
+            [0.04, 0.03, 0.29, 0.17], [0.355, 0.03, 0.29, 0.17], [0.67, 0.03, 0.29, 0.17],
+            [0.04, 0.22, 0.29, 0.17], [0.355, 0.22, 0.29, 0.17], [0.67, 0.22, 0.29, 0.17],
+            [0.25, 0.41, 0.50, 0.18],
+            [0.04, 0.61, 0.29, 0.17], [0.355, 0.61, 0.29, 0.17], [0.67, 0.61, 0.29, 0.17],
+            [0.04, 0.80, 0.29, 0.17], [0.355, 0.80, 0.29, 0.17], [0.67, 0.80, 0.29, 0.17]
+          ],
+          badgePos: [0.5, 0.5]
+        };
+
+      case 14:
+        // 3 arriba, 3 segunda fila, 2 laterales en tercera fila (dejando el centro al emblema), 3 cuarta fila, 3 quinta fila? 3+3+2+3+3 = 14!
+        return {
+          boxes: [
+            [0.04, 0.03, 0.29, 0.17], [0.355, 0.03, 0.29, 0.17], [0.67, 0.03, 0.29, 0.17],
+            [0.04, 0.22, 0.29, 0.17], [0.355, 0.22, 0.29, 0.17], [0.67, 0.22, 0.29, 0.17],
+            [0.04, 0.41, 0.24, 0.18], [0.72, 0.41, 0.24, 0.18],
+            [0.04, 0.61, 0.29, 0.17], [0.355, 0.61, 0.29, 0.17], [0.67, 0.61, 0.29, 0.17],
+            [0.04, 0.80, 0.29, 0.17], [0.355, 0.80, 0.29, 0.17], [0.67, 0.80, 0.29, 0.17]
+          ],
+          badgePos: [0.5, 0.5]
+        };
+    }
+    return null;
+  }
+
   window.agregarFotosCollage = function (fileList) {
     if (!fileList || !fileList.length) return;
+    let omitidas = 0;
+
     Array.from(fileList).forEach(file => {
       if (!file.type || !file.type.startsWith("image/")) return;
+      if (window._fotosCollage.length >= MAX_FOTOS) {
+        omitidas++;
+        return;
+      }
       const url = URL.createObjectURL(file);
       window._fotosCollage.push({ url, name: file.name || "foto" });
     });
+
     const input = document.getElementById("collage-input-fotos");
     if (input) input.value = "";
+
+    if (omitidas > 0) {
+      alert(`El máximo por collage es ${MAX_FOTOS} fotos. Se omitieron ${omitidas}.`);
+    }
     renderCollage();
   };
 
@@ -5829,56 +5957,62 @@ if (typeof cargarFormularioFecha === "function") {
   };
 
   window.renderCollage = function () {
-    const grid = document.getElementById("collage-grid");
-    const contador = document.getElementById("collage-contador");
-    const estiloEl = document.getElementById("collage-estilo");
-    const tituloInput = document.getElementById("collage-titulo");
-    const tituloPreview = document.getElementById("collage-titulo-preview");
-    if (!grid) return;
+    const boxesEl = document.getElementById("collage-boxes");
+    const contadorEl = document.getElementById("collage-contador");
+    const estadoEl = document.getElementById("collage-estado");
+    const emblemaEl = document.getElementById("collage-emblema");
+    if (!boxesEl) return;
 
     const fotos = window._fotosCollage || [];
-    const estilo = estiloEl ? estiloEl.value : "auto";
-    const titulo = tituloInput ? tituloInput.value.trim() : "";
+    const n = fotos.length;
 
-    if (contador) {
-      contador.textContent = `${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"}`;
+    if (contadorEl) {
+      contadorEl.textContent = `${n} / ${MAX_FOTOS} fotos`;
     }
 
-    if (tituloPreview) {
-      tituloPreview.textContent = titulo;
-      tituloPreview.classList.toggle("hidden", !titulo);
-    }
-
-    if (fotos.length === 0) {
-      grid.className = "grid grid-cols-1 gap-3";
-      grid.innerHTML = `<p class="text-center text-xs sm:text-sm text-slate-400 py-10">Aún no has seleccionado fotos. Toca <b>+ Elegir fotos</b> para armar tu collage.</p>`;
+    if (n < MIN_FOTOS) {
+      if (emblemaEl) emblemaEl.classList.add("hidden");
+      if (estadoEl) {
+        const faltan = MIN_FOTOS - n;
+        estadoEl.className = "font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg";
+        estadoEl.textContent = n === 0
+          ? `Selecciona entre ${MIN_FOTOS} y ${MAX_FOTOS} fotos para generar el collage.`
+          : `Faltan ${faltan} ${faltan === 1 ? "foto" : "fotos"} para alcanzar el mínimo de ${MIN_FOTOS}.`;
+      }
+      boxesEl.innerHTML = `
+        <div class="w-full h-full flex items-center justify-center p-6 text-center text-xs sm:text-sm text-amber-950/75 font-medium">
+          ${n === 0 ? "Toca <b>+ Elegir fotos</b> (mínimo 6, máximo 15)." : `Tienes ${n} de ${MIN_FOTOS} fotos mínimas. Agrega más para armar el collage.`}
+        </div>
+      `;
       return;
     }
 
-    let colsClass = "grid-cols-2 sm:grid-cols-3";
-    if (estilo === "grid-2") colsClass = "grid-cols-1 sm:grid-cols-2";
-    else if (estilo === "grid-3") colsClass = "grid-cols-2 sm:grid-cols-3";
-    else if (estilo === "auto") {
-      if (fotos.length === 1) colsClass = "grid-cols-1 max-w-xl mx-auto";
-      else if (fotos.length === 2 || fotos.length === 4) colsClass = "grid-cols-2";
-      else colsClass = "grid-cols-2 sm:grid-cols-3";
-    } else if (estilo === "portada") {
-      colsClass = "grid-cols-2 sm:grid-cols-3";
+    const plantilla = obtenerPlantilla(n);
+    if (!plantilla) return;
+
+    if (estadoEl) {
+      estadoEl.className = "font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg";
+      estadoEl.textContent = `Diseño automático aplicado para ${n} fotos (sin huecos).`;
     }
 
-    grid.className = `grid ${colsClass} gap-3`;
+    if (emblemaEl) {
+      emblemaEl.classList.remove("hidden");
+      emblemaEl.style.left = `${(plantilla.badgePos[0] * 100).toFixed(1)}%`;
+      emblemaEl.style.top = `${(plantilla.badgePos[1] * 100).toFixed(1)}%`;
+    }
 
-    grid.innerHTML = fotos.map((f, idx) => {
-      const esDestacada = estilo === "portada" && idx === 0 && fotos.length > 1;
-      const spanClass = esDestacada ? "col-span-2 aspect-video" : "aspect-square";
+    boxesEl.innerHTML = plantilla.boxes.map(([x, y, w, h], idx) => {
+      const f = fotos[idx];
       return `
-        <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 ${spanClass}">
-          <img src="${f.url}" alt="Foto ${idx + 1}" class="w-full h-full object-cover" />
+        <div
+          class="absolute bg-white p-1 sm:p-1.5 rounded-md shadow-md overflow-hidden group"
+          style="left:${(x * 100).toFixed(2)}%; top:${(y * 100).toFixed(2)}%; width:${(w * 100).toFixed(2)}%; height:${(h * 100).toFixed(2)}%;">
+          <img src="${f.url}" alt="Foto ${idx + 1}" class="w-full h-full object-cover rounded-[3px]" />
           <button
             type="button"
             onclick="quitarFotoCollage(${idx})"
             title="Quitar foto"
-            class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/65 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center transition">
+            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 hover:bg-red-600 text-white text-[11px] font-bold flex items-center justify-center transition">
             ✕
           </button>
         </div>
@@ -5886,15 +6020,35 @@ if (typeof cargarFormularioFecha === "function") {
     }).join("");
   };
 
+  function dibujarCover(ctx, img, dx, dy, dw, dh) {
+    const imgRatio = img.width / img.height;
+    const boxRatio = dw / dh;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (imgRatio > boxRatio) {
+      sw = img.height * boxRatio;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / boxRatio;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+
   window.descargarCollagePNG = async function () {
     const fotos = window._fotosCollage || [];
-    if (!fotos.length) {
-      alert("Primero selecciona al menos una foto para armar el collage.");
+    const n = fotos.length;
+
+    if (n < MIN_FOTOS) {
+      alert(`Necesitas al menos ${MIN_FOTOS} fotos para generar y guardar el collage (tienes ${n}).`);
+      return;
+    }
+    if (n > MAX_FOTOS) {
+      alert(`El máximo permitido es ${MAX_FOTOS} fotos.`);
       return;
     }
 
-    const estilo = document.getElementById("collage-estilo")?.value || "auto";
-    const titulo = document.getElementById("collage-titulo")?.value.trim() || "";
+    const plantilla = obtenerPlantilla(n);
+    if (!plantilla) return;
 
     const cargarImg = (src) => new Promise((resolve, reject) => {
       const img = new Image();
@@ -5907,69 +6061,108 @@ if (typeof cargarFormularioFecha === "function") {
     try {
       const imgs = await Promise.all(fotos.map(f => cargarImg(f.url)));
 
-      let cols = 3;
-      if (estilo === "grid-2") cols = 2;
-      else if (estilo === "grid-3") cols = 3;
-      else if (estilo === "auto") {
-        if (imgs.length === 1) cols = 1;
-        else if (imgs.length === 2 || imgs.length === 4) cols = 2;
-        else cols = 3;
-      }
-
-      const anchoLienzo = 1200;
-      const gap = 16;
-      const pad = 24;
-      const headerAlto = titulo ? 64 : 0;
-      const cellW = Math.floor((anchoLienzo - pad * 2 - gap * (cols - 1)) / cols);
-      const cellH = cellW;
-
-      let filas = Math.ceil(imgs.length / cols);
-      let altoLienzo = pad * 2 + headerAlto + filas * cellH + Math.max(0, filas - 1) * gap;
-
+      const W = 1200;
+      const H = 1600;
       const canvas = document.createElement("canvas");
-      canvas.width = anchoLienzo;
-      canvas.height = altoLienzo;
+      canvas.width = W;
+      canvas.height = H;
       const ctx = canvas.getContext("2d");
 
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Fondo cálido suave
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#f7efe2");
+      grad.addColorStop(0.55, "#ead7b7");
+      grad.addColorStop(1, "#dfbe8d");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
 
-      if (titulo) {
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 28px sans-serif";
-        ctx.textBaseline = "middle";
-        ctx.fillText(titulo, pad, pad + headerAlto / 2);
+      // Marcos con borde blanco por cada foto
+      const marco = 8;
+      imgs.forEach((img, idx) => {
+        const [rx, ry, rw, rh] = plantilla.boxes[idx];
+        const x = Math.round(rx * W);
+        const y = Math.round(ry * H);
+        const w = Math.round(rw * W);
+        const h = Math.round(rh * H);
+
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.22)";
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+
+        dibujarCover(ctx, img, x + marco, y + marco, Math.max(10, w - marco * 2), Math.max(10, h - marco * 2));
+      });
+
+      // Emblema proporcional: Logo + "Campaña Evangelizadora" en verde con borde blanco
+      const cx = plantilla.badgePos[0] * W;
+      const cy = plantilla.badgePos[1] * H;
+      const logoSize = 72;
+
+      let logoImg = null;
+      try {
+        logoImg = await cargarImg(LOGO_SRC);
+      } catch (_) {
+        logoImg = null;
       }
 
-      const startY = pad + headerAlto;
+      const texto = "CAMPAÑA EVANGELIZADORA";
+      ctx.font = "900 30px sans-serif";
+      const textWidth = ctx.measureText(texto).width;
+      const pillW = Math.max(textWidth + 56, 360);
+      const pillH = logoSize + 58;
+      const pillX = cx - pillW / 2;
+      const pillY = cy - pillH / 2;
 
-      imgs.forEach((img, idx) => {
-        const r = Math.floor(idx / cols);
-        const c = idx % cols;
-        const x = pad + c * (cellW + gap);
-        const y = startY + r * (cellH + gap);
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 24);
+      ctx.fill();
+      ctx.restore();
 
-        // Recorte tipo object-cover
-        const imgRatio = img.width / img.height;
-        const boxRatio = cellW / cellH;
-        let sx = 0, sy = 0, sw = img.width, sh = img.height;
-        if (imgRatio > boxRatio) {
-          sw = img.height * boxRatio;
-          sx = (img.width - sw) / 2;
-        } else {
-          sh = img.width / boxRatio;
-          sy = (img.height - sh) / 2;
-        }
-        ctx.drawImage(img, sx, sy, sw, sh, x, y, cellW, cellH);
-      });
+      const logoY = pillY + 12;
+      if (logoImg) {
+        dibujarCover(ctx, logoImg, cx - logoSize / 2, logoY, logoSize, logoSize);
+      } else {
+        ctx.save();
+        ctx.fillStyle = "#15803d";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 24px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("AM", cx, logoY + logoSize / 2);
+        ctx.restore();
+      }
+
+      const txtY = logoY + logoSize + 24;
+      ctx.save();
+      ctx.font = "900 30px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#ffffff";
+      ctx.strokeText(texto, cx, txtY);
+      ctx.fillStyle = "#15803d";
+      ctx.fillText(texto, cx, txtY);
+      ctx.restore();
 
       const enlace = document.createElement("a");
       const fechaHoy = new Date().toISOString().slice(0, 10);
-      enlace.download = `collage-${fechaHoy}.png`;
+      enlace.download = `collage-campana-${n}fotos-${fechaHoy}.png`;
       enlace.href = canvas.toDataURL("image/png");
       enlace.click();
     } catch (e) {
-      alert("No se pudo exportar el collage a PNG en este momento.");
+      alert("No se pudo generar el PNG en este momento.");
     }
   };
 })();
